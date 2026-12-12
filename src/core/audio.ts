@@ -129,6 +129,8 @@ const readInitialAudioEnabled = () => {
 
 let audioEnabled = readInitialAudioEnabled();
 let audioUnlocked = false;
+let unlocking: Promise<boolean> | undefined;
+let pendingUiSound: { id: SfxId; fallback: boolean } | undefined;
 setBgmEnabled(audioEnabled);
 
 const writeAudioEnabled = (value: boolean) => {
@@ -142,22 +144,21 @@ export const getAudioEnabled = () => audioEnabled;
 
 export const setAudioEnabled = (value: boolean) => {
   audioEnabled = value;
+  if (!value) pendingUiSound = undefined;
   writeAudioEnabled(value);
   setBgmEnabled(value);
 };
 
 export const setAudioTemporarilyMuted = (value: boolean) => {
   audioTemporarilyMuted = value;
+  if (value) pendingUiSound = undefined;
   setBgmHidden(value);
 };
 
-export const unlockAudio = async () => {
-  if (!audioEnabled || !canUseAudio()) return false;
-  if (audioUnlocked) { setBgmUnlocked(true); return true; }
-
-  const probe = new Audio(sfxSources.tap);
-  probe.volume = 0;
+const probeAudio = async () => {
   try {
+    const probe = new Audio(sfxSources.tap);
+    probe.volume = 0;
     await probe.play();
     probe.pause();
     probe.currentTime = 0;
@@ -169,8 +170,16 @@ export const unlockAudio = async () => {
   }
 };
 
+export const unlockAudio = async () => {
+  if (!audioEnabled || !canUseAudio()) return false;
+  if (audioUnlocked) { setBgmUnlocked(true); return true; }
+  if (!unlocking) unlocking = probeAudio().finally(() => { unlocking = undefined; });
+  return unlocking;
+};
+
 export const playSfx = (id: SfxId) => {
   if (!audioEnabled || audioTemporarilyMuted || !canUseAudio()) return;
+  pendingUiSound = undefined;
   const audio = new Audio(sfxSources[id]);
   audio.preload = 'auto';
   audio.volume = sfxVolume;
@@ -184,4 +193,22 @@ export const playSfx = (id: SfxId) => {
         audioUnlocked = false;
       });
   }
+};
+
+const requestUiSound = (id: SfxId, fallback: boolean) => {
+  if (!audioEnabled || audioTemporarilyMuted || !canUseAudio()) return;
+  const request = { id, fallback };
+  pendingUiSound = request;
+  const ready = unlockAudio();
+  const play = () => { if (pendingUiSound === request) playSfx(request.id); };
+  // Give the click handler and React's committed outcome priority over a generic tap.
+  if (fallback) window.setTimeout(() => { void ready.then(play); }, 0);
+  else void ready.then(play);
+};
+
+export const playAfterUnlock = (id: SfxId) => requestUiSound(id, false);
+export const queueButtonSfx = (id: 'tap' | 'open' | 'close') => requestUiSound(id, true);
+
+export const setNavigationSfx = (id: 'open' | 'close') => {
+  if (pendingUiSound?.fallback) pendingUiSound.id = id;
 };

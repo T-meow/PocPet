@@ -35,14 +35,22 @@ export const useGardenController = ({ petRef, setPet, setPetWithFeedback, commit
   const [clearConfirm, setClearConfirm] = useState<GardenClearConfirm | null>(null);
 
   const commitAction = (action: (current: PetState, now: number) => PetState, successSfx: SfxId = 'coin') => {
-    playAfterUnlock('tap');
+    const before = petRef.current;
+    let succeeded = false;
     setPetWithFeedback((current) => {
       const now = Date.now(), settled = advancePet(current, now);
-      const previousEvent = settled.recentEvent;
       const next = action(settled, now);
-      playSfx(next.recentEvent === previousEvent ? 'error' : successSfx);
+      // Two plots can produce identical messages, and rejected actions also set recentEvent.
+      succeeded = next.coins !== settled.coins || next.hearts !== settled.hearts || next.inventory !== settled.inventory
+        || next.garden.dailyWaterCount > settled.garden.dailyWaterCount
+        || next.garden.lifetimeHarvestCount > settled.garden.lifetimeHarvestCount
+        || next.garden.slots.some((slot, index) => {
+          const previous = settled.garden.slots[index];
+          return slot.unlocked !== previous.unlocked || slot.treeId !== previous.treeId;
+        });
       return commitPet(next);
     });
+    playSfx(succeeded && petRef.current !== before ? successSfx : 'error');
   };
 
   const selectSlot = (slotIndex: number) => {
@@ -87,10 +95,10 @@ export const useGardenController = ({ petRef, setPet, setPetWithFeedback, commit
     unlockSlot: (slotIndex: number) => commitAction((current, now) => unlockGardenSlot(current, slotIndex, now), 'purchase'),
     plantTree: (slotIndex: number, treeId: GardenTreeId) => commitAction((current, now) => plantTree(current, slotIndex, treeId, now, neighbors), 'purchase'),
     recycleSapling: (treeId: GardenTreeId) => commitAction((current, now) => recycleGardenSapling(current, treeId, now), 'coin'),
-    waterTree: (slotIndex: number) => commitAction((current, now) => waterTree(current, slotIndex, now, neighbors), 'tap'),
+    waterTree: (slotIndex: number) => commitAction((current, now) => waterTree(current, slotIndex, now, neighbors), 'action_bath'),
     fertilizeTree: (slotIndex: number, fertilizerId: GardenFertilizerId, quantity = 1) => commitAction((current, now) => fertilizeTree(current, slotIndex, fertilizerId, now, quantity, neighbors), fertilizerId === 'heart' ? 'pet_heart' : 'purchase'),
     useNutrient: (slotIndex: number) => commitAction((current, now) => useGardenNutrient(current, slotIndex, now, neighbors), 'purchase'),
-    harvestTree: (slotIndex: number) => commitAction((current, now) => harvestTree(current, slotIndex, now, neighbors), 'coin'),
+    harvestTree: (slotIndex: number) => commitAction((current, now) => harvestTree(current, slotIndex, now, neighbors), 'world_harvest'),
     requestClear,
     cancelClear,
     confirmClear,

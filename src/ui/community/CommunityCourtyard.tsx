@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Check, ChevronRight, Clock3, Gamepad2, Gift, HandHeart, Heart, History, MessageCircle, Sparkles, Utensils, Zap } from 'lucide-react';
 import type { ItemId, ItemRegistry, PetState } from '../../core/petTypes';
+import { playSfx } from '../../core/audio';
 import type { InstalledPetModSummary } from '../../core/mod';
 import type { CourtyardAction, CourtyardContext, CourtyardRequest } from '../../core/courtyardTypes';
 import { advanceCourtyard, claimCourtyardGifts, getCourtyardGreeting, getCourtyardInteractionReason, getCourtyardShareInfo, getCourtyardTime,
@@ -83,6 +84,10 @@ export const CommunityCourtyard = ({ pet, actorId, installedMods, update, onBack
   };
   const openNeighbor = (id: string) => { setSelected({ id, rotationId: state.rotationId }); setView('actions'); setFoodSearch(''); setNotice(''); submitted.current = undefined; };
   const closeNeighbor = () => { setSelected(undefined); setView('actions'); submitted.current = undefined; };
+  const changeView = (next: typeof view) => {
+    playSfx(next === 'actions' ? 'close' : 'open');
+    setView(next); setFoodSearch('');
+  };
   const mask = neighbor && state.day === day ? state.dailyInteractions[neighbor.id] ?? 0 : 0;
   const points = neighbor ? pet.community.relationships[neighbor.id]?.points ?? 0 : 0;
   const pending = Object.entries(state.pendingGifts);
@@ -115,19 +120,19 @@ export const CommunityCourtyard = ({ pet, actorId, installedMods, update, onBack
     {pending.length > 0 && <section className="courtyard-pending"><header><div><small>心意会一直等你</small><h3><Gift size={20} />待领取的回礼</h3></div><button type="button" className="primary-button" disabled={!canClaim} onClick={() => update(claimCourtyardGifts)}>领取可收下的回礼</button></header><div className="courtyard-pending-items">{pending.map(([id, amount]) => <span key={id}><img src={icon(id)} alt="" /><span>{name(id)} ×{formatInteger(amount)}</span></span>)}</div><p>单种物品存满时，回礼会留在这里；邻居离开或跨日也不会丢失。</p></section>}
     {neighbor && selected && <CommunityDetailDialog title={neighbor.name} eyebrow="社区小院 · 邻里相处" onClose={closeNeighbor} className="courtyard-dialog">
       <div className="courtyard-profile"><img src={neighbor.portrait} alt="" /><div><span className="courtyard-familiarity"><Heart size={16} />熟悉度 {formatInteger(points)}</span><p>{getCourtyardGreeting(pet, neighbor.id)}</p><small>今日互动 {courtyardActions.filter(action => mask & courtyardActionBits[action]).length}/4 · 凌晨 5 点重置</small></div></div>
-      {view !== 'actions' && <button type="button" className="courtyard-back" onClick={() => { setView('actions'); setFoodSearch(''); }}><ArrowLeft size={16} />返回互动</button>}
+      {view !== 'actions' && <button type="button" className="courtyard-back" onClick={() => changeView('actions')}><ArrowLeft size={16} />返回互动</button>}
       {view === 'actions' && <>
         <div className="courtyard-actions">{courtyardActions.map(action => {
           const Icon = actionIcons[action], used = Boolean(mask & courtyardActionBits[action]);
           const reason = getCourtyardInteractionReason(pet, context, requestFor(action), time);
-          return <button type="button" key={action} disabled={Boolean(reason)} title={reason || actionDescriptions[action]} onClick={() => action === 'share' ? setView('food') : execute(action)}>
+          return <button type="button" key={action} disabled={Boolean(reason)} title={reason || actionDescriptions[action]} onClick={() => action === 'share' ? changeView('food') : execute(action)}>
             <span className="courtyard-action-heading"><Icon size={22} /><b>{courtyardActionNames[action]}</b>{used && <Check size={16} />}</span><span>{used ? '今天已经进行过' : actionDescriptions[action]}</span><small>{used ? '明天再来' : courtyardEnergyCosts[action] ? `消耗 ${courtyardEnergyCosts[action]} 体力` : action === 'share' ? '消耗 1 份成品料理' : '不消耗体力'}</small>
           </button>;
         })}</div>
         {(() => { const reason = courtyardActions.map(action => getCourtyardInteractionReason(pet, context, requestFor(action), time)).find(reason => reason && !reason.startsWith('今天已经')); return reason ? <p className="courtyard-notice">{reason}</p> : null; })()}
         {result && <section className="courtyard-result" role="status"><h3><Sparkles size={18} />{result.title}</h3><p>{result.text}</p><div className="courtyard-result-stats"><span>熟悉度 +{result.points}</span>{result.energy > 0 && <span>体力 −{result.energy}</span>}{result.mood > 0 && <span>心情 +{formatInteger(result.mood)}</span>}{result.hearts > 0 && <span>小心心 +{result.hearts}</span>}</div>{result.rewardId && <div className="courtyard-reward" data-premium={result.premium}><img src={icon(result.rewardId)} alt="" /><div><small>{result.premium ? '珍贵的心意' : '邻居的回礼'}</small><strong>{name(result.rewardId)} ×1</strong><span>{result.pending && (state.pendingGifts[result.rewardId] ?? 0) > 0 ? '已保留在待领取回礼中' : '已收入仓库'}</span></div></div>}</section>}
         <details className="courtyard-preferences"><summary>食物喜好{neighbor.favoriteFoodIds?.length ? ` · ${neighbor.favoriteFoodIds.length} 种` : ''}</summary><p>小院只分享厨房成品料理；其中喜欢的料理按传说档计算回礼。</p><div>{neighbor.favoriteFoodIds?.length ? neighbor.favoriteFoodIds.map(id => <span key={id} data-dish={Boolean(getDish(id))}><img src={icon(id)} alt="" />{name(id)}</span>) : <p>这位邻居还没有登记特别喜欢的食物，按料理本身的稀有度计算。</p>}</div></details>
-        <button type="button" className="courtyard-history-button" onClick={() => setView('history')}><History size={17} />看看相处记录<ChevronRight size={16} /></button>
+        <button type="button" className="courtyard-history-button" onClick={() => changeView('history')}><History size={17} />看看相处记录<ChevronRight size={16} /></button>
       </>}
       {view === 'food' && <section className="courtyard-food-picker"><h3>分享一份料理</h3><p>每次送出 1 份，收到 1 件回礼。喜欢的料理按传说档计算，高级池概率为 35%。</p><label className="courtyard-search">搜索仓库料理<input type="search" value={foodSearch} onChange={event => setFoodSearch(event.target.value)} placeholder="料理名称" /></label>
         <div className="courtyard-food-list">{foods.length ? foods.map(food => <article key={food.id}><img src={icon(food.id)} alt="" /><div><strong>{name(food.id)}</strong><small>持有 {formatInteger(food.quantity)} 份{food.info.favorite ? ' · 喜欢的料理' : ` · ${rarityNames[food.info.rarity]}`}</small><span>高级回礼 {formatProbabilityPercent(food.info.premiumChance)} · 熟悉度 +{food.info.points}</span></div><button type="button" className="secondary-button" disabled={Boolean(getCourtyardInteractionReason(pet, context, requestFor('share', food.id), time))} onClick={() => execute('share', food.id)}>分享 1 份</button></article>) : <p className="courtyard-empty">{foodSearch ? '没有找到这道料理。' : '仓库里还没有成品料理，去厨房做一份再来吧。'}</p>}</div>

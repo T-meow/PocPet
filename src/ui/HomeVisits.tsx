@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, Check, ChevronRight, Clock3, DoorOpen, Gamepad2, Gift, Heart, House, UserPlus, Utensils, Zap } from 'lucide-react';
+import { playSfx } from '../core/audio';
 import type { PetState } from '../core/petTypes';
 import type { InstalledPetModSummary } from '../core/mod';
 import type { CourtyardContext } from '../core/courtyardTypes';
@@ -71,11 +72,13 @@ export const HomeVisits = ({ pet, actorId, installedMods, update, children }: Pr
       setReceived(collecting.current.gift); collecting.current = undefined;
     }
   }, [active, dialog, progress.foodId, state.pending]);
-  const openGuest = () => {
-    if (!active || !guest) return;
-    setReceived(undefined); setQuery(''); setDialog({ view: 'guest', request: { visitId: active.id, neighborId: guest.id, day: state.day } });
+  const open = (next: VisitDialog) => {
+    playSfx('open');
+    setReceived(undefined); setQuery(''); setDialog(next);
   };
-  const open = (view: 'invite' | 'gifts') => { setReceived(undefined); setQuery(''); setDialog({ view }); };
+  const openGuest = () => {
+    if (active && guest) open({ view: 'guest', request: { visitId: active.id, neighborId: guest.id, day: state.day } });
+  };
   const close = () => { setDialog(undefined); setQuery(''); invited.current = undefined; collecting.current = undefined; };
   const collect = (id: string) => {
     const gift = state.pending[id]; if (!gift) return;
@@ -97,8 +100,8 @@ export const HomeVisits = ({ pet, actorId, installedMods, update, children }: Pr
     {unlocked && <div className="home-visit-strip">
       {guest && active ? <button type="button" className="home-visit-presence" onClick={openGuest}><House size={17} /><span><strong>{guest.name}来做客</strong><small>还会坐 {minutesLeft(active.leavesAt, time)} 分钟 · 点击招待</small></span><ChevronRight size={16} /></button>
         : <span className="home-visit-quiet"><House size={17} />留一张椅子，等朋友来坐坐</span>}
-      <div className="home-visit-tools"><button type="button" onClick={() => open('invite')}><UserPlus size={15} />邀请邻居</button>
-        {pending.length > 0 && <button type="button" onClick={() => open('gifts')} className="home-visit-gift-notice"><Gift size={15} />回礼 {pending.length}</button>}</div>
+      <div className="home-visit-tools"><button type="button" onClick={() => open({ view: 'invite' })}><UserPlus size={15} />邀请邻居</button>
+        {pending.length > 0 && <button type="button" onClick={() => open({ view: 'gifts' })} className="home-visit-gift-notice"><Gift size={15} />回礼 {pending.length}</button>}</div>
     </div>}
     {dialog && createPortal(<CommunityDetailDialog className="home-visit-dialog" title={dialog.view === 'invite' ? '邀请邻居来坐坐' : dialog.view === 'gifts' ? '邻居留下的回礼' : dialog.view === 'food' ? '今天一起吃什么' : `${guest?.name ?? '邻居'}来做客`} eyebrow="小窝里的相聚时光" onClose={close}>
       {dialog.view === 'invite' ? <>
@@ -118,7 +121,7 @@ export const HomeVisits = ({ pet, actorId, installedMods, update, children }: Pr
           return <article key={id}><Gift size={28} /><div><strong>{roster.find(neighbor => neighbor.id === gift.neighborId)?.name ?? '邻居'}的回礼</strong><small>{gift.day} · 一份相聚的心意</small>{full && <small>仓库放不下，整理后再领取</small>}</div><button type="button" className="primary-button" disabled={Boolean(pet.timePause) || full} onClick={() => collect(id)}>领取</button></article>;
         })}</div>{!pending.length && !received && <p className="home-visit-empty">暂时没有待领取的拜访回礼。</p>}
       </> : guest && request && active ? <>
-        {dialog.view === 'food' && <button type="button" className="home-visit-back" onClick={() => setDialog({ view: 'guest', request })}><ArrowLeft size={16} />返回招待</button>}
+        {dialog.view === 'food' && <button type="button" className="home-visit-back" onClick={() => { playSfx('close'); setDialog({ view: 'guest', request }); }}><ArrowLeft size={16} />返回招待</button>}
         <div className="home-visit-profile"><img src={guest.portrait} alt="" /><div><strong>{guest.name}</strong><span><Heart size={14} />熟悉度 {pet.community.relationships[guest.id]?.points ?? 0}</span><small><Clock3 size={13} />还会坐 {minutesLeft(active.leavesAt, time)} 分钟</small></div><span className="home-visit-tag">来做客</span></div>
         {dialog.view === 'food' ? <>
           <p className="home-visit-intro">选一份厨房成品料理一起分享，消耗 1 份。喜欢的料理按传说档计算回礼概率。</p>
@@ -127,7 +130,7 @@ export const HomeVisits = ({ pet, actorId, installedMods, update, children }: Pr
           {!foods.length && <p className="home-visit-empty">{query ? '没有找到这道料理。' : '还没有厨房成品料理，先去做一道好吃的吧。'}</p>}
         </> : <>
           <p className="home-visit-greeting">“来你的小窝坐一会儿，今天想一起做点什么？”</p>
-          <div className="home-host-actions"><button type="button" disabled={Boolean(reason) || Boolean(progress.foodId)} onClick={() => { setQuery(''); setDialog({ view: 'food', request }); }}><span><Utensils size={22} /><strong>一起吃</strong>{progress.foodId && <Check size={18} />}</span><small>{progress.foodId ? `已分享${itemName(progress.foodId)}` : '消耗一份料理，一起尝尝好味道'}</small></button>
+          <div className="home-host-actions"><button type="button" disabled={Boolean(reason) || Boolean(progress.foodId)} onClick={() => open({ view: 'food', request })}><span><Utensils size={22} /><strong>一起吃</strong>{progress.foodId && <Check size={18} />}</span><small>{progress.foodId ? `已分享${itemName(progress.foodId)}` : '消耗一份料理，一起尝尝好味道'}</small></button>
             <button type="button" disabled={Boolean(reason) || Boolean(progress.played) || pet.energy < homeVisitPlayEnergy} onClick={() => update(current => hostHomeNeighbor(current, context, request, 'play'))}><span><Gamepad2 size={22} /><strong>一起玩</strong>{progress.played && <Check size={18} />}</span><small>{progress.played ? '今天已经一起开心玩过啦' : `体力 −${homeVisitPlayEnergy} · 心情 +10`}</small>{!progress.played && pet.energy < homeVisitPlayEnergy && <small><Zap size={12} />体力不足</small>}</button></div>
           <div className="home-host-reward"><div><Gift size={22} /><strong>{progress.reward ? currentReward ? '一份回礼，感谢今天的招待' : '今日拜访回礼已领取' : `今日招待 ${Number(Boolean(progress.foodId)) + Number(Boolean(progress.played))}/2`}</strong></div><p>{progress.reward ? '每位邻居每天一份回礼，明天再一起玩吧。' : '一起吃、一起玩都完成后，就能收下邻居的回礼。'}</p>
             {currentReward && progress.reward && <button type="button" className="primary-button" disabled={Boolean(pet.timePause) || (pet.inventory[currentReward.itemId] ?? 0) >= inventoryItemLimit} onClick={() => collect(progress.reward!)}>{(pet.inventory[currentReward.itemId] ?? 0) >= inventoryItemLimit ? '仓库已满 · 回礼已保留' : '领取拜访回礼'}</button>}

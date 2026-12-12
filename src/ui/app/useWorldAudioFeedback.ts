@@ -1,8 +1,26 @@
-import { useEffect, useRef } from 'react';
-import { playSfx } from '../../core/audio';
+import { useEffect, useRef, type MouseEvent } from 'react';
+import { playSfx, queueButtonSfx, unlockAudio } from '../../core/audio';
 import type { PetState } from '../../core/petTypes';
 import type { ActivePage } from './useAppNavigation';
 import { createFishingBiteCue, getWorldActionSfx } from './worldAudio';
+
+export const handleUiAudioCapture = ({ target }: MouseEvent<HTMLElement>) => {
+  const control = target instanceof Element
+    ? target.closest('button, summary, [role="button"], input[type="checkbox"], input[type="radio"]')
+    : null;
+  // Game boards already handle pointer releases, keyboard input and click sounds.
+  if (!control || control.closest(':disabled, [aria-disabled="true"], [data-minigames-root], .matching-board, .catch-board, .bubbles-board')) {
+    void unlockAudio();
+    return;
+  }
+  if (control.tagName === 'SUMMARY') {
+    queueButtonSfx(control.parentElement?.hasAttribute('open') ? 'close' : 'open');
+  } else if (control.hasAttribute('aria-expanded') || control.getAttribute('aria-haspopup') === 'dialog') {
+    queueButtonSfx(control.getAttribute('aria-expanded') === 'true' ? 'close' : 'open');
+  } else {
+    queueButtonSfx('tap');
+  }
+};
 
 export const useWorldAudioFeedback = (pet: PetState, page: ActivePage, blocked: boolean, actorId: string) => {
   const previous = useRef({ pet, page, blocked, actorId });

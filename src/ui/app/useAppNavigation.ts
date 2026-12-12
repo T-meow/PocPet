@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { setNavigationSfx } from '../../core/audio';
 import { isFestivalId } from '../../core/festivalCalendar';
 
 export const getInitialFestival = () => {
@@ -15,6 +16,7 @@ export const useAppNavigation = () => {
   const isHomeRef = useRef(activePage === 'home');
 
   const setActivePage = (page: ActivePage) => {
+    if (page !== activePage) setNavigationSfx(page === 'home' ? 'close' : 'open');
     isHomeRef.current = page === 'home';
     setUtilityDialog(null);
     setActivePageState(page);
@@ -22,10 +24,14 @@ export const useAppNavigation = () => {
   };
 
   const openUtilityDialog = (dialog: Exclude<UtilityDialog, null>) => {
+    setNavigationSfx('open');
     setUtilityDialog(dialog);
   };
 
-  const closeUtilityDialog = () => setUtilityDialog(null);
+  const closeUtilityDialog = () => {
+    setNavigationSfx('close');
+    setUtilityDialog(null);
+  };
 
   return {
     activePage,

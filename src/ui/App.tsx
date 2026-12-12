@@ -91,6 +91,7 @@ import {
 import { currencyIcon, giftBoxIcon, goodEndingImage, resolveItemIcons, resolvePetActivityImages, resolvePetStatusImages } from '../assets';
 import {
   getAudioEnabled,
+  playAfterUnlock,
   playSfx,
   setAudioEnabled,
   syncBgm,
@@ -159,7 +160,7 @@ import { useMusicCompanion } from './app/useMusicCompanion';
 import { useSystemNotifications } from './app/useSystemNotifications';
 import { MusicCompanionBar, MusicCompanionPage } from './MusicCompanionPage';
 import { getPageBgmMode } from './app/worldAudio';
-import { useWorldAudioFeedback } from './app/useWorldAudioFeedback';
+import { handleUiAudioCapture, useWorldAudioFeedback } from './app/useWorldAudioFeedback';
 import { claimKitchenStarter } from '../core/kitchen';
 import { pauseMiniGame, resumeMiniGame } from '../core/miniGames';
 import { activityText as L } from '../core/kitchenRecipes';
@@ -507,10 +508,6 @@ const PetApp = ({ initialPet, initialPersistenceError, initialActiveMod, initial
   const achievementSummary = getAchievementSummary(pet);
   const hasAchievementNotice = achievementSummary.pendingReviewNotice || achievementSummary.claimable > 0;
   const gardenReminder = getGardenReminder(pet);
-
-  const playAfterUnlock = (id: SfxId) => {
-    void unlockAudio().then(() => playSfx(id));
-  };
 
   const handleOpenCommunity = () => {
     const fishing = petRef.current.community.fishing;
@@ -1676,7 +1673,7 @@ const PetApp = ({ initialPet, initialPersistenceError, initialActiveMod, initial
     resumeTime();
   }} persistenceError={persistenceError} onRetry={retryPersistence} />;
   return (
-    <main className={`app-shell ui-v2-app${activePage === 'home' ? ' app-shell--home-v2' : ''}${activePage === 'adventure' ? ' app-shell--adventure' : ''}${activePage === 'commonDreams' || activePage === 'museum' ? ' app-shell--dreams' : ''}`} onClickCapture={() => { void unlockAudio(); }}>
+    <main className={`app-shell ui-v2-app${activePage === 'home' ? ' app-shell--home-v2' : ''}${activePage === 'adventure' ? ' app-shell--adventure' : ''}${activePage === 'commonDreams' || activePage === 'museum' ? ' app-shell--dreams' : ''}`} onClickCapture={handleUiAudioCapture}>
       {updateController.showReminder && !editionNoticeVisible && !persistenceError && !utilityDialog && !pendingImportedSave && <div className="client-update-banner" role="status">
         <button type="button" className="text-button" onClick={() => { setSettingsInitialPage('updates'); setActivePage('settings'); }}>{t('ui.updates.available', { version: updateController.result?.update?.version ?? '' })}</button>
         <button type="button" className="icon-button" title={t('ui.updates.later')} aria-label={t('ui.updates.later')} onClick={updateController.remindLater}><X size={18} /></button>

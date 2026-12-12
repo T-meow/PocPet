@@ -1,6 +1,8 @@
 import type { BgmMode, SfxId } from '../../core/audio';
 import type { FishingSession, AnimalId, FacilityId } from '../../core/communityTypes';
+import type { CourtyardAction, CourtyardState } from '../../core/courtyardTypes';
 import type { RegionId, ProjectId } from '../../core/expeditionTypes';
+import type { HomeVisitState } from '../../core/homeVisitState';
 import type { PetState } from '../../core/petTypes';
 import { isNightTime } from '../../core/utils';
 import type { CommunityTab } from '../CommunityPage';
@@ -17,11 +19,47 @@ export const getPageBgmMode = (page: ActivePage, shopOpen: boolean, sleeping: bo
   return 'room';
 };
 
+const getHomeVisitSfx = (before: HomeVisitState, after: HomeVisitState): SfxId | undefined => {
+  if (before === after) return;
+  const guest = after.active;
+  if (guest && guest.id > before.sequence) return 'notification';
+  if (before.active && !guest) return 'world_step';
+  if (guest && guest.id === before.active?.id && before.day === after.day) {
+    const previous = before.daily[guest.neighborId], current = after.daily[guest.neighborId];
+    if (current?.foodId && !previous?.foodId) return 'action_eat';
+    if (current?.played && !previous?.played) return 'action_work_play_medicine';
+  }
+  // Gifts can be collected long after the guest left, including on another day.
+  if (before.pending !== after.pending) {
+    for (const [id, gift] of Object.entries(before.pending)) {
+      if (!after.pending[id]) return gift.premium ? 'gacha_reveal' : 'purchase';
+    }
+  }
+};
+
+const courtyardSounds: Record<CourtyardAction, SfxId> = {
+  chat: 'pet_touch', play: 'action_work_play_medicine', share: 'action_eat', help: 'pet_heart',
+};
+
+const getCourtyardSfx = (before: CourtyardState, after: CourtyardState): SfxId | undefined => {
+  if (before === after) return;
+  const result = after.lastInteraction;
+  if (result && result.sequence > before.interactionsCount) {
+    return result.premium && !result.pending ? 'gacha_reveal' : courtyardSounds[result.action];
+  }
+  if (before.pendingGifts !== after.pendingGifts && Object.entries(before.pendingGifts).some(
+    ([id, count]) => (after.pendingGifts[id] ?? 0) < count,
+  )) return 'purchase';
+};
+
 // Compare committed outcomes, not button clicks or changing countdown text.
 export const getWorldActionSfx = (before: PetState, after: PetState, page: ActivePage): SfxId | undefined => {
-  if (before.createdAt !== after.createdAt) return;
+  if (before.createdAt !== after.createdAt || before.saveMetadata.id !== after.saveMetadata.id) return;
   const a = before.community, b = after.community;
+  if (page === 'home') return getHomeVisitSfx(a.homeVisit, b.homeVisit);
+  if (page === 'courtyard') return getCourtyardSfx(a.courtyard, b.courtyard);
   if (page === 'community') {
+    if (b.farmNeighbor && b.farmNeighbor.hiredDay !== a.farmNeighbor?.hiredDay) return 'purchase';
     const oldFish = a.fishing, fish = b.fishing;
     if (fish.active && fish.active.id !== oldFish.active?.id) return 'fishing_cast';
     if (oldFish.active && !fish.active) return fish.pending?.id === oldFish.active.id ? 'game_catch' : 'game_miss';
