@@ -2,12 +2,13 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { ArrowRight, CheckCircle2, Pin, PinOff, Undo2 } from 'lucide-react';
 import type { PetState } from '../../core/petTypes';
 import type { MuseumRegion } from '../../core/museumData';
+import type { ProjectTheme } from '../../core/communityProjectData';
 import type { ActivePage } from '../app/useAppNavigation';
 import { taskProgress, type Destination } from './taskProgress';
 import '../../styles/task-tracking.css';
 
 type View = { region: MuseumRegion | ''; filter: 'all' | 'active' | 'available' | 'done' };
-type Position = { key: string; board: number; detail: number; view?: View; offset?: number };
+type Position = { key: string; board: number; detail: number; view?: View; offset?: number; previewTheme?: ProjectTheme };
 type Routes = {
   open: (target: Destination) => void;
   show: (key: string) => void;
@@ -45,10 +46,10 @@ export const useTaskTracking = (pet: PetState, page: ActivePage, routes: Routes)
       setFocus(undefined);
     }
   }, [page]);
-  const travel = (key: string, target: Destination) => {
+  const travel = (key: string, target: Destination, previewTheme?: ProjectTheme) => {
     const entry = Array.from(document.querySelectorAll<HTMLElement>('[data-quest-key]')).find(el => el.dataset.questKey === key);
     const origin = {
-      key, board: document.querySelector('.community-dialog-content')?.scrollTop ?? 0,
+      key, previewTheme, board: document.querySelector('.community-dialog-content')?.scrollTop ?? 0,
       detail: document.querySelector('.community-detail-body')?.scrollTop ?? 0,
       view: entry ? view.current : undefined, offset: entry?.getBoundingClientRect().top,
     };
@@ -62,7 +63,7 @@ export const useTaskTracking = (pet: PetState, page: ActivePage, routes: Routes)
     routes.show(key);
   };
   const back = () => { if (trip) show(trip.key); };
-  const current = trip ? taskProgress(pet, trip.key) : progress;
+  const current = trip ? taskProgress(pet, trip.key, trip.previewTheme) : progress;
   return { pinned, select, current, focus, view, trip, travel, show, back, clearFocus: () => setFocus(undefined) };
 };
 
@@ -108,12 +109,14 @@ export const TaskStrip = ({ home = false }: { home?: boolean }) => {
   const { current, trip, travel, show } = useTracker();
   if (!current && !trip) return null;
   const key = trip?.key ?? current!.key;
-  const ready = !current || current.ready;
+  const expiredPreview = !current && key.startsWith('preview:');
+  const ready = !expiredPreview && (!current || current.ready);
   const next = home && current?.next;
   return <aside className={'task-strip' + (ready ? ' task-strip--ready' : '')} aria-label="委托追踪">
     <button type="button" className="task-strip-detail" onClick={() => show(key)}>
       {ready ? <CheckCircle2 size={18} /> : <Pin size={17} />}
-      <span><b>{current?.title ?? '委托已完成'}</b><small>{current?.detail ?? '查看收藏'}</small></span>
+      <span><b>{current?.title ?? (expiredPreview ? '本周邀请已更新' : '委托已完成')}</b>
+        <small>{current?.detail ?? (expiredPreview ? '查看公告板' : '查看收藏')}</small></span>
     </button>
     <button type="button" className="task-strip-action" onClick={() => next ? travel(key, next) : show(key)}>
       {next ? <>{next.page === 'kitchen' ? '去制作' : next.page === 'adventure' ? '去探索' : next.water ? '去钓鱼' : '去收获'}<ArrowRight size={16} /></>

@@ -431,7 +431,8 @@
 .home-room-decoration--market { left: 0; }
 .home-room-decoration--fishing { right: 0; }
 .home-room-decoration--museum { left: 0; bottom: 100px; }
-.home-room-decoration .museum-trophy { width: 56px; height: 62px; margin: 0 auto; }
+.home-room-decoration .museum-trophy { display: block; position: relative; width: 56px; height: 62px; margin: 0 auto; }
+.home-room-decoration .museum-trophy-art { display: block; width: 100%; height: 100%; }
 .home-room-decoration .museum-trophy-plate-label { display: none; }
 .home-room-decoration:focus { outline: 3px solid #779b83; outline-offset: 3px; }
 

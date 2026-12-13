@@ -280,12 +280,17 @@ export const useToyIntegration = ({
           callbacksRef.current.onMessage(t('ui.settings.author.followNotFound'));
           return;
         }
-        if (!mounted.current || owner !== petRef.current.saveMetadata.id) return;
+        if (!mounted.current || owner !== petRef.current.saveMetadata.id || callbacksRef.current.blocked || petRef.current.timePause) return;
+        if (!petRef.current.claimedRewardIds.includes(authorFollowGiftRewardId) &&
+          petRef.current.goldenAppleGacha.tickets + authorFollowGiftTickets > 9999) {
+          callbacksRef.current.onMessage('抽奖券空间不足，留出 10 张空位后再领取。');
+          return;
+        }
         outcome = await settleAuthorGift(sdk, owner, true, commit);
       }
       if (!mounted.current || owner !== petRef.current.saveMetadata.id) return;
       if (outcome === 'other') {
-        if (pending) callbacksRef.current.onMessage('另一份存档尚有待领取的关注礼，请先切回原存档。');
+        if (pending) callbacksRef.current.onMessage('另一份存档正在领取关注礼。可切回原存档继续，或 2 分钟后重新验证关注。');
         return;
       }
       if (outcome === 'retry') { writePendingAuthorFollow(true); return; }

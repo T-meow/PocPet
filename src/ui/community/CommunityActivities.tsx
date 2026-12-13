@@ -63,19 +63,23 @@ export const CommunityActivities = (props: Props) => {
 
 const ActivityDetails = ({ id, onClose, ...props }: Props & { id: ProjectId; onClose: () => void }) => {
   const { pet, update, actorId, actorName } = props;
-  const [chosen, setChosen] = useState<ProjectTheme>(() => getProjectThemes(id).find(theme => !getProjectThemeReason(pet, id, theme.id))?.id ?? 'garden');
-  const [claimed, setClaimed] = useState(false);
+  const tracker = useTracker(), key = weeklyKey(pet, id);
   const p = pet.community.expedition.projects[id], data = communityProjects[id], board = getCommunityActivityBoard(pet);
-  const theme = p.theme ?? chosen, definition = getProjectTheme(id, theme);
   const availableThemes = getProjectThemes(id).filter(t => !t.season || t.season === getGatheringSeason(getEffectiveDailyDateKey(pet)) || t.id === p.theme);
+  const [chosen, setChosen] = useState<ProjectTheme>(() => {
+    const previous = tracker.focus?.key === key ? tracker.focus.previewTheme : undefined;
+    if (previous && availableThemes.some(t => t.id === previous)) return previous;
+    return availableThemes.find(t => !getProjectThemeReason(pet, id, t.id))?.id ?? availableThemes[0].id;
+  });
+  const [claimed, setClaimed] = useState(false);
+  const theme = p.theme ?? chosen, definition = getProjectTheme(id, theme);
   const startReason = getProjectReason(pet, id, theme), contributionReason = getProjectContributionReason(pet, id);
   const runId = getProjectRunId(pet, id), reward = p.reward, rewardReason = getProjectRewardReason(pet, id);
-  const tracker = useTracker(), key = weeklyKey(pet, id);
   const sourceLinks = (item: string, missing: number) => {
     if (missing <= 0) return;
     const route = taskItemRoute(pet, item, missing);
     return <>
-      {route && <button type="button" className="text-button" onClick={() => tracker.travel(key, route)}>
+      {route && <button type="button" className="text-button" onClick={() => tracker.travel(key, route, p.theme ? undefined : theme)}>
         {route.page === 'kitchen' ? '去厨房制作' : route.page === 'adventure' ? '去探索采集' : route.water ? '去对应水域钓鱼' : route.place === 'coop' ? '去鸡舍' : '去菜地'}
       </button>}
       {(item === 'carrot' || item === 'egg') && <button className="text-button" onClick={props.onShop}>商店补充</button>}

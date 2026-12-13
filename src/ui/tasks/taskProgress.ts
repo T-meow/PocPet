@@ -1,8 +1,9 @@
 import { getMuseumVisitReason } from '../../core/museumJourney';
 import { getCommunityTasks, canClaimCommunityTask, commissionDefinitions } from '../../core/communityCommissions';
 import { canClaimSpecialtyOrder, specialtyGoods } from '../../core/communitySpecialtyOrders';
-import { getProjectContributionReason, getProjectDelivery } from '../../core/communityActivities';
-import { communityProjects } from '../../core/communityProjectData';
+import { getCommunityActivityBoard, getProjectContributionReason, getProjectDelivery } from '../../core/communityActivities';
+import { communityProjects, type ProjectTheme } from '../../core/communityProjectData';
+import { getProjectTheme } from '../../core/communityThemes';
 import { projectIds } from '../../core/expeditionData';
 import { getExplorationSource } from '../../core/explorationSources';
 import { getDish } from '../../core/kitchenRecipes';
@@ -25,6 +26,10 @@ export type Destination =
 export type TaskProgress = { key: string; title: string; detail: string; ready?: boolean; next?: Destination };
 export const weeklyKey = (pet: PetState, id: typeof projectIds[number]) => {
   const project = pet.community.expedition.projects[id];
+  if (!project.theme && !project.reward) {
+    const board = getCommunityActivityBoard(pet);
+    if (board.project === id && !board.accepted) return 'preview:' + id + ':' + board.invitationId;
+  }
   return 'weekly:' + id + ':' + (project.reward?.id ?? project.invitationId ?? 'legacy:' + project.completed);
 };
 export const taskItemRoute = (pet: PetState, item: string, quantity: number): Destination | undefined => {
@@ -53,7 +58,7 @@ export const museumVisitRoute = (visit: typeof museumVisitIds[number]): Destinat
 };
 
 // Derive progress exclusively from committed game records, never from the pin.
-export const taskProgress = (pet: PetState, key: string): TaskProgress | undefined => {
+export const taskProgress = (pet: PetState, key: string, previewTheme?: ProjectTheme): TaskProgress | undefined => {
   if (!key) return;
   const task = getCommunityTasks(pet).find(t => 'daily:' + t.id === key);
   if (task) {
@@ -73,9 +78,13 @@ export const taskProgress = (pet: PetState, key: string): TaskProgress | undefin
     return { key, title: '收购' + specialtyGoods[order.item].name, ready, detail: ready ? '可以交付' : '等待交付',
       ...shortage(pet, { [order.item]: order.quantity }) };
   }
-  const project = projectIds.find(id => key === weeklyKey(pet, id));
-  if (project) {
+  if (key.startsWith('weekly:') || key.startsWith('preview:')) {
+    const project = projectIds.find(id => key === weeklyKey(pet, id));
+    if (!project) return;
     const p = pet.community.expedition.projects[project], title = communityProjects[project].name;
+    if (key.startsWith('preview:')) {
+      return { key, title, detail: previewTheme ? '待接取 · ' + getProjectTheme(project, previewTheme).name : '待接取' };
+    }
     if (p.reward) return { key, title, detail: '邻居回礼待领取', ready: true };
     if (!p.theme) return;
     const blocked = getProjectContributionReason(pet, project);

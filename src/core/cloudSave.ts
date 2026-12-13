@@ -368,21 +368,44 @@ export const writeAuthorFollowGiftCloudMarker = async (storage: ToyCloudStorage)
   await storage.setCloudStorage({ [authorFollowGiftCloudKey]: '1' });
 };
 
-// Keep the reservation until the ticket balance and local receipt commit together.
+// A delayed reservation must never overwrite a confirmed '1'. Keep the two
+// keys separate and let only a verified follower take over an abandoned claim.
+const authorGiftReservationKey = 'pocpet-author-follow-reservation-v1';
+const authorGiftReservationMs = 120_000;
+const readAuthorGiftState = async (storage: ToyCloudStorage) => {
+  const values = await storage.getCloudStorage([authorFollowGiftCloudKey, authorGiftReservationKey]);
+  const marker = values[authorFollowGiftCloudKey];
+  if (marker === '1') return { claimed: true };
+  if (marker && !marker.startsWith('pending:')) throw new Error('无法确认关注礼状态，请稍后重试。');
+  const raw = values[authorGiftReservationKey];
+  if (!raw) {
+    // Old pending markers have no clock. Their owner can resume as before;
+    // a different save needs a fresh relation check.
+    return { owner: marker?.slice('pending:'.length) };
+  }
+  const reservation = JSON.parse(raw);
+  if (!reservation || typeof reservation.owner !== 'string' || !Number.isSafeInteger(reservation.at)) {
+    throw new Error('无法确认关注礼领取记录，请稍后重试。');
+  }
+  return { owner: reservation.owner as string, at: reservation.at as number };
+};
+
 export const settleAuthorGift = async (
   storage: ToyCloudStorage, owner: string, verified: boolean, deliver: (grant: boolean) => boolean,
+  now = Date.now(),
 ) => {
-  const receipt = 'pending:' + owner;
-  const read = async () => (await storage.getCloudStorage([authorFollowGiftCloudKey]))[authorFollowGiftCloudKey];
-  let marker = await read();
-  if (!marker && verified) {
-    await storage.setCloudStorage({ [authorFollowGiftCloudKey]: receipt });
-    marker = await read();
+  let state = await readAuthorGiftState(storage);
+  if (state.claimed) return deliver(false) ? 'synced' : 'retry';
+  if (state.owner !== owner) {
+    if (state.at !== undefined && now >= state.at && now - state.at < authorGiftReservationMs) return 'other';
+    if (!verified) return 'unverified';
+    await storage.setCloudStorage({ [authorGiftReservationKey]: JSON.stringify({ owner, at: now }) });
+    state = await readAuthorGiftState(storage);
+    if (state.claimed) return deliver(false) ? 'synced' : 'retry';
+    if (state.owner !== owner || state.at !== now) return 'retry';
   }
-  if (marker === '1') return deliver(false) ? 'synced' : 'retry';
-  if (marker !== receipt) return marker ? 'other' : 'unverified';
   if (!deliver(true)) return 'retry';
   await writeAuthorFollowGiftCloudMarker(storage);
-  if (await read() !== '1') return 'retry';
+  if (!await hasAuthorFollowGiftCloudMarker(storage)) return 'retry';
   return 'paid';
 };

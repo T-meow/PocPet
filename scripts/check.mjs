@@ -3261,10 +3261,11 @@ async function verifySavesAndErrors() {
     await check('关注礼保存失败、云端确认中断及恢复后不重复发放', async () => {
       const { settleAuthorGift, authorFollowGiftCloudKey: key } = cloudModule;
       const { claimAuthorFollowGift } = await import('../src/core/goldenAppleGacha.ts');
-      let marker, paid = pet, fail = true;
-      const cloud = { getCloudStorage: async () => ({ [key]: marker }), setCloudStorage: async value => {
+      let paid = pet, fail = true;
+      const records = {};
+      const cloud = { getCloudStorage: async () => ({ ...records }), setCloudStorage: async value => {
         if (value[key] === '1' && fail) throw new Error('interrupted');
-        marker = value[key];
+        Object.assign(records, value);
       } };
       const deliver = grant => { paid = claimAuthorFollowGift(paid, grant).pet; return true; };
       assert.equal(await settleAuthorGift(cloud, 'A', true, () => false), 'retry');
@@ -3274,6 +3275,31 @@ async function verifySavesAndErrors() {
       assert.equal(await settleAuthorGift(cloud, 'A', false, deliver), 'paid');
       assert.equal(await settleAuthorGift(cloud, 'A', true, deliver), 'synced');
       assert.equal(paid.goldenAppleGacha.tickets, pet.goldenAppleGacha.tickets + 10);
+    });
+    await check('关注礼丢档后需重新验证，过期、旧版与延迟写入不覆盖已领标记', async () => {
+      const { settleAuthorGift, authorFollowGiftCloudKey: key } = cloudModule;
+      for (const legacy of [false, true]) {
+        const records = legacy ? { [key]: 'pending:A' } : {};
+        const cloud = { getCloudStorage: async () => ({ ...records }), setCloudStorage: async v => Object.assign(records, v) };
+        const grants = [];
+        const pay = id => grant => { if (grant) grants.push(id); return true; };
+        if (!legacy) {
+          assert.equal(await settleAuthorGift(cloud, 'A', true, () => false, now), 'retry');
+          assert.equal(await settleAuthorGift(cloud, 'B', true, pay('B'), now + 119999), 'other');
+        }
+        const at = legacy ? now : now + 120000;
+        assert.equal(await settleAuthorGift(cloud, 'B', false, pay('B'), at), 'unverified');
+        assert.equal(await settleAuthorGift(cloud, 'B', true, pay('B'), at), 'paid');
+        assert.equal(await settleAuthorGift(cloud, 'A', true, pay('A'), at + 200000), 'synced');
+        assert.deepEqual(grants, ['B']);
+      }
+      const records = {};
+      const cloud = { getCloudStorage: async () => ({ ...records }), setCloudStorage: async v => {
+        records[key] = '1'; // Another save confirmed before this delayed write arrived.
+        Object.assign(records, v);
+      } };
+      assert.equal(await settleAuthorGift(cloud, 'B', true, grant => !grant), 'synced');
+      assert.equal(records[key], '1');
     });
     await check('行程随机种子、规则版本、分享奖励及冻结时间保存', async () => {
       const { startAdventure, advanceAdventure, returnFromAdventure } = await import('../src/core/adventure.ts');
