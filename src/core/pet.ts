@@ -467,6 +467,7 @@ export {
   getAchievementEffects,
   getAchievementSummary,
   getAchievementViews,
+  hasClaimableAchievementReward,
   markAchievementReviewSeen,
   recordEarnedCoins,
 } from './achievements';

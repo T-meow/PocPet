@@ -58,19 +58,24 @@ export const normalizeMuseumState = (raw: unknown, legacyLevel = 0): MuseumState
     ribbon: typeof a.ribbon === 'boolean' ? a.ribbon : fallback.ribbon,
     crown: typeof a.crown === 'boolean' ? a.crown : fallback.crown,
     frame: ['none', 'common', 'prestige'].includes(String(a.frame)) ? a.frame as MuseumAppearance['frame'] : state.stars >= museumStarRequirements.prestigeFrame ? 'prestige' : state.hosted ? 'common' : 'none',
-    title: ['default', 'companion', 'keeper', 'century', 'curator'].includes(String(a.title)) ? a.title as MuseumAppearance['title'] : state.stars >= museumStarRequirements.curatorTitle ? 'curator' : fallback.title,
+    title: ['default', 'companion', 'keeper', 'century', 'curator', 'panorama'].includes(String(a.title)) ? a.title as MuseumAppearance['title'] : state.stars >= museumStarRequirements.curatorTitle ? 'curator' : fallback.title,
   };
   state.appearance = getMuseumAppearance({ classicEndgame: { legacyLevel }, museum: state });
   return state;
 };
 export const getMuseumExhibits = (state: MuseumState) => museumExhibits.filter(e => e.quest ? Boolean(state.quests[e.quest]?.completedAt) : state.halls[e.region].stage >= (e.stage ?? 1));
 export const getMuseumOpenHalls = (state: MuseumState): MuseumRegion[] => museumRegions.filter(id => state.halls[id].stage === 3);
+// Best scores outlive the rotating board and the 200-entry album.
+export const getMasteredThemes = (state: MuseumState) => museumThemeIds.filter(id => state.best[id]?.rating === 3);
 export const getMuseumAppearance = (pet: { classicEndgame: { legacyLevel: number }; museum: MuseumState }): MuseumAppearance => {
   const a = pet.museum.appearance, level = pet.classicEndgame.legacyLevel;
+  const titleUnlocked = a.title === 'panorama' ? getMasteredThemes(pet.museum).length === museumThemeIds.length
+    : a.title === 'curator' ? pet.museum.stars >= museumStarRequirements.curatorTitle
+    : level >= ({ default: 0, companion: 30, keeper: 50, century: 100 }[a.title] ?? Infinity);
   return { ...a, base: a.base === 'prestige' && level < 20 ? level ? 'common' : 'none' : a.base === 'common' && level < 1 ? 'none' : a.base,
     plate: a.plate <= level ? a.plate : 0, filigree: a.filigree && level >= 6, ribbon: a.ribbon && level >= 9, crown: a.crown && level >= 12,
     frame: a.frame === 'prestige' && pet.museum.stars < museumStarRequirements.prestigeFrame ? pet.museum.hosted ? 'common' : 'none' : !pet.museum.hosted ? 'none' : a.frame,
-    title: a.title === 'curator' ? pet.museum.stars >= museumStarRequirements.curatorTitle ? 'curator' : 'default' : level >= ({ default: 0, companion: 30, keeper: 50, century: 100 }[a.title] ?? Infinity) ? a.title : 'default' };
+    title: titleUnlocked ? a.title : 'default' };
 };
 export const normalizeMuseumTrip = (raw: unknown, purpose: unknown): MuseumTripContext | undefined => {
   const value = object(raw);
@@ -78,4 +83,4 @@ export const normalizeMuseumTrip = (raw: unknown, purpose: unknown): MuseumTripC
   const step = count(value.step, museumVisits[value.visitId].steps.length);
   return { visitId: value.visitId, acceptedAt: count(value.acceptedAt), step, startStep: count(value.startStep, step) };
 };
-export const museumTitle = (pet: Pick<PetState, 'museum' | 'classicEndgame'>) => ({ default: '我们的纪念馆', companion: '同行纪念人', keeper: '珍藏守望者', century: '百阶同行', curator: '长伴策展家' }[getMuseumAppearance(pet).title]);
+export const museumTitle = (pet: Pick<PetState, 'museum' | 'classicEndgame'>) => ({ default: '我们的纪念馆', companion: '同行纪念人', keeper: '珍藏守望者', century: '百阶同行', curator: '长伴策展家', panorama: '全景策展人' }[getMuseumAppearance(pet).title]);

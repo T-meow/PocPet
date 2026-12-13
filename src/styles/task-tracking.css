@@ -1,0 +1,27 @@
+.task-strip {
+  box-sizing: border-box; display: flex; align-items: center; width: 100%; min-width: 0;
+  padding: 5px 8px; margin: 0 0 12px; border-left: 3px solid #bb8745;
+  background: #fff6e3; color: #644626; border-radius: 6px;
+}
+.task-strip--ready { color: #245342; background: #edf6e9; border-color: #568668; }
+.task-strip button, .task-pin {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 42px;
+  font: inherit; color: inherit; background: transparent; border: 0; cursor: pointer; padding: 4px;
+}
+.task-strip svg, .task-pin svg { flex-shrink: 0; margin-right: 6px; }
+.task-strip .task-strip-detail { flex: 1; justify-content: flex-start; min-width: 0; text-align: left; }
+.task-strip-detail span { display: block; min-width: 0; overflow-wrap: break-word; }
+.task-strip-detail b, .task-strip-detail small { display: block; line-height: 1.5; font-size: 14px; }
+.task-strip-detail small { font-size: 12px; }
+.task-strip .task-strip-action, .task-pin { flex: none; color: #2c5948; font-size: 13px; font-weight: 700; }
+.task-pin { padding: 4px 10px; border: 1px solid #ccd9cc; border-radius: 6px; background: #fff; }
+.task-pin[aria-pressed="true"] { background: #e3efdf; }
+.task-pin:hover, .task-strip button:hover { background: rgba(43, 92, 71, .07); }
+.community-detail-body > .task-pin { margin-bottom: 8px; }
+.museum-quest[data-tracked="true"] { border-color: #568668; }
+.exploration-main > .task-strip { margin: 10px auto; max-width: 1060px; }
+@media (max-width: 360px) {
+  .task-strip { padding: 4px; }
+  .task-strip-detail b { font-size: 13px; }
+  .task-strip svg { margin-right: 3px; }
+}

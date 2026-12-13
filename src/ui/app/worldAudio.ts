@@ -58,6 +58,13 @@ export const getWorldActionSfx = (before: PetState, after: PetState, page: Activ
   const a = before.community, b = after.community;
   if (page === 'home') return getHomeVisitSfx(a.homeVisit, b.homeVisit);
   if (page === 'courtyard') return getCourtyardSfx(a.courtyard, b.courtyard);
+  if (page === 'museum') {
+    const old = before.museum, current = after.museum;
+    if (current.hosted > old.hosted) return 'gacha_reveal';
+    if (current.coinsSpent > old.coinsSpent) return 'notification';
+    if (Object.keys(current.quests).length > Object.keys(old.quests).length) return 'open';
+    if (before.coins !== after.coins && !current.draft) return 'coin';
+  }
   if (page === 'community') {
     if (b.farmNeighbor && b.farmNeighbor.hiredDay !== a.farmNeighbor?.hiredDay) return 'purchase';
     const oldFish = a.fishing, fish = b.fishing;

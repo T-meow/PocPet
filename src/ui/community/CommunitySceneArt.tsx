@@ -1,10 +1,11 @@
+import { memo } from 'react';
 import type { CommunityState } from '../../core/communityTypes';
 import { communityFacilityIcons, type CommunityFacilityArtId } from '../../communityFacilityAssets';
 
 const Tree = ({ x, y, size = 1, blossom = false }: { x: number; y: number; size?: number; blossom?: boolean }) => <g transform={`translate(${x} ${y}) scale(${size})`}><ellipse cy="73" rx="42" ry="12" fill="#65738322" /><path d="M0 17V75" stroke="#ac8768" strokeWidth="13" strokeLinecap="round" /><path d="M-39 24Q-58-10-30-27Q-24-63 8-51Q40-56 43-24Q63-3 40 24Q19 46 0 34Q-26 46-39 24" fill={blossom ? '#eab6cd' : '#91c698'} stroke={blossom ? '#b982a4' : '#67976f'} strokeWidth="4" /><path d="M-31-10Q-29-37 2-31Q22-37 31-15" stroke={blossom ? '#ffd4e6' : '#bedf9b'} strokeWidth="9" strokeLinecap="round" fill="none" /></g>;
 const Facility = ({ id, x, y, size, built = true }: { id: CommunityFacilityArtId; x: number; y: number; size: number; built?: boolean }) => <image className="community-facility-art" data-built={built} href={communityFacilityIcons[id]} x={x} y={y} width={size} height={size} preserveAspectRatio="xMidYMid meet" />;
 
-export const CommunitySceneArt = ({ community: c, fishing = false, cover = false }: { community: CommunityState; fishing?: boolean; cover?: boolean }) => fishing ? <svg className="community-scene-art" viewBox="0 0 960 630" preserveAspectRatio={cover ? 'xMidYMid slice' : 'xMidYMid meet'} aria-hidden="true">
+const SceneArt = ({ community: c, fishing = false, cover = false }: { community: CommunityState; fishing?: boolean; cover?: boolean }) => fishing ? <svg className="community-scene-art" viewBox="0 0 960 630" preserveAspectRatio={cover ? 'xMidYMid slice' : 'xMidYMid meet'} aria-hidden="true">
   <rect width="960" height="630" fill="#e8f2f8" /><path d="M0 162Q174 43 350 125T960 90V0H0Z" fill="#aecad3" /><path d="M0 200Q163 105 306 170T656 153 960 169V630H0Z" fill="#a5d5ec" /><path d="M0 258Q169 182 309 244T672 205 960 222" stroke="#def2f8" strokeWidth="24" fill="none" /><path d="M0 510Q175 454 344 530T663 630H0Z" fill="#cddfb3" /><path d="M0 342Q139 285 240 351L321 486L0 546Z" fill="#f6e2bb" />
   <g stroke="#e9f8ff" strokeWidth="4" strokeLinecap="round"><path d="M439 288H514M612 333H677M754 458H830M486 537H550M343 366H374" /></g>
   <Facility id="fishing_hut" x={4} y={145} size={340} built={c.facilities.fishing_hut.built} /><Tree x={43} y={250} size={1.3} /><Tree x={915} y={179} size={1.4} />
@@ -21,3 +22,9 @@ export const CommunitySceneArt = ({ community: c, fishing = false, cover = false
   <Facility id="board" x={414} y={351} size={190} /><Facility id="stall" x={72} y={355} size={220} built={c.facilities.stall.built} />
   {c.facilities.coop.built && <g fill="#fff3d2"><ellipse cx="531" cy="252" rx="19" ry="14" /><circle cx="546" cy="238" r="10" /><path d="M552 233L563 239L551 245" fill="#c69b54" /></g>}
 </svg>;
+
+export const CommunitySceneArt = memo(SceneArt, (a, b) =>
+  a.fishing === b.fishing && a.cover === b.cover &&
+  a.community.gardenBuilt === b.community.gardenBuilt &&
+  a.community.facilities === b.community.facilities &&
+  a.community.fishing.active === b.community.fishing.active);

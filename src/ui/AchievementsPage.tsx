@@ -99,8 +99,8 @@ export const AchievementsPage = ({
   onOpenCg,
 }: AchievementsPageProps) => {
   const [query, setQuery] = useState('');
-  const summary = getAchievementSummary(pet);
   const allAchievements = getAchievementViews(pet);
+  const summary = getAchievementSummary(pet, Date.now(), allAchievements);
   const hasUnlockedHiddenAchievement = allAchievements.some((achievement) => achievement.rarity === 'hidden' && achievement.unlocked);
   const visibleCategories = hasUnlockedHiddenAchievement ? [...baseTabs, 'hidden' as const] : baseTabs;
   const safeActiveCategory = activeCategory === 'hidden' && !hasUnlockedHiddenAchievement ? 'all' : activeCategory;

@@ -1,0 +1,1700 @@
+import { TaskContext } from './tasks/TaskTracking';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { Bell, Flower2, Palette, ShoppingBag, CloudUpload, Heart, Settings, Ticket, Trophy, Volume2, VolumeX, X } from 'lucide-react';
+import {
+  buyBoostCard,
+  authorFollowGiftRewardId,
+  completeClassicLegacyLevel,
+  completeDreamProjectStage,
+  claimDreamProjectSupplySupplement,
+  exchangeClassicGoldenApplesForHearts,
+  claimBoostCardDailyReward,
+  getGardenReminder,
+  cancelPartnerSchedule,
+  claimPartnerScheduleResult,
+  applyPetAction,
+  applyPetModProfile,
+  claimAllAchievementRewards,
+  claimAchievementReward,
+  claimReturnWelcomeReward,
+  buyItem,
+  canStartPomodoro,
+  claimDailyWishReward,
+  exchangeHeartForCoins,
+  defaultPetBirthday,
+  defaultPetName,
+  dismissYearReview,
+  achievementDefinitions,
+  gardenCompensationCoins,
+  getNextUpgradeHeartCost,
+  getPetStatThreshold,
+  getInventoryItem,
+  getInventoryDefinitions,
+  getItemDefinition,
+  getNeighborIdentities,
+  getShopDefinitions,
+  resolveNeighborName,
+  selectNeighborReference,
+  createItemRegistry,
+  heartExchangeCooldownMs,
+  interactWithPet,
+  investClassicLegacy,
+  investDreamProject,
+  isPetCriticallyHungry,
+  isPetLowEnergy,
+  markAchievementReviewSeen,
+  markClassicEndgameUnlockSeen,
+  musicHeartIntervalMs,
+  pausePomodoro,
+  petInteractionHeartHealthThreshold,
+  petInteractionHeartMoodThreshold,
+  resetPomodoro,
+  pomodoroMinHealthThreshold,
+  recordPetInteraction,
+  updatePetProfile,
+  startPomodoro,
+  startPartnerSchedule,
+  refreshPartnerScheduleOffers,
+  updatePomodoroSettings,
+  upgradePet,
+  useInventoryItem,
+  withBackfilledBirthday,
+  withPetIdentityBirthday,
+  type AchievementId,
+  type BoostCardId,
+  type InventoryItemDefinition,
+  type ItemId,
+  type NeighborEventContext,
+  type PetAction,
+  type PetBirthday,
+  type PetState,
+  type PetStatus,
+  type PartnerScheduleRewardChoice,
+  type PartnerScheduleCategory,
+  type PomodoroDurations,
+} from '../core/pet';
+import { currencyIcon, goodEndingImage, resolveItemIcons, resolvePetActivityImages, resolvePetStatusImages } from '../assets';
+import { getAudioEnabled, playAfterUnlock, playSfx, setAudioEnabled, syncBgm, unlockAudio, type SfxId } from '../core/audio';
+import { clearPet } from '../core/storage';
+import {
+  formatFavoriteFoodText,
+  getModFavoriteFoodIds,
+  getModStatusText,
+  parsePetModZip,
+  type ActivePetMod,
+  type InstalledPetModSummary,
+} from '../core/mod';
+import { isBuiltinPetModId } from '../core/builtinPetModManifests';
+import {
+  deletePetMod,
+  adoptPreparedPetMod,
+  discardPreparedPetMod,
+  getAvailablePetModManifests,
+  getPetModLibraryState,
+  installPetMod,
+  listInstalledPetMods,
+  loadPetMod,
+  preparePetMod,
+  petModMinimumCount,
+  petModMinimumMessage,
+  restoreBuiltinPetMod,
+  restoreBuiltinPetMods,
+} from '../core/modStorage';
+import { type AchievementTabId } from './AchievementsPage';
+import { BoostCardModal } from './BoostCardModal';
+import { ConfirmDialog } from './ConfirmDialog';
+import { GardenPage } from './GardenPage';
+import { GoldenAppleGachaModal } from './GoldenAppleGachaModal';
+import { HomePageV2 as HomePage } from './HomePageV2';
+import { RewardFlights, rewardOrigin, type RewardOrigin } from './RewardFlights';
+import { type CommunityPlace, type CommunityTab } from './CommunityPage';
+import { CommunityCourtyard } from './community/CommunityCourtyard';
+import { currentExpeditionRequest, type OutpostRequest } from './outpostNavigation';
+import type { CommunityRoute } from '../core/communityTypes';
+import { KitchenModal, type KitchenViewState } from './KitchenModal';
+import { PlayModal } from './PlayModal';
+import { DialogShell } from './DialogShell';
+import { FloatingRewardBubble } from './FloatingRewardBubble';
+import { useCompanionActivities } from './app/useCompanionActivities';
+import { useMusicCompanion } from './app/useMusicCompanion';
+import { useSystemNotifications } from './app/useSystemNotifications';
+import { MusicCompanionBar, MusicCompanionPage } from './MusicCompanionPage';
+import { getPageBgmMode } from './app/worldAudio';
+import { handleUiAudioCapture, useWorldAudioFeedback } from './app/useWorldAudioFeedback';
+import { claimKitchenStarter } from '../core/kitchen';
+import { pauseMiniGame, resumeMiniGame } from '../core/miniGames';
+import { activityText as L, getDish } from '../core/kitchenRecipes';
+import { InventoryModal } from './InventoryModal';
+import { getStorageReturnTarget, type ItemBrowseCategory } from './itemBrowse';
+import { PomodoroOverlay } from './PomodoroOverlay';
+import { PartnerSchedulePage } from './PartnerSchedulePage';
+import { upgradeMasteryStat } from '../core/partnerSchedule';
+import { SettingsModal, type SettingsPage } from './SettingsModal';
+import { ShopModal } from './ShopModal';
+import { YearReviewModal } from './YearReviewModal';
+import { formatCompactNumber } from './numberFormat';
+import { getLanguage, setLanguage, t, type LanguageCode } from '../i18n';
+import { createShareImageFileName } from '../platform/saveImageFile';
+import { getInitialFestival, useAppNavigation } from './app/useAppNavigation';
+import { useInventoryController } from './app/useInventoryController';
+import { useGardenController } from './app/useGardenController';
+import { usePetSession } from './app/usePetSession';
+import { useRewardController } from './app/useRewardController';
+import { useToyIntegration } from './app/useToyIntegration';
+import { TimePauseDialog, TimePauseMask } from './TimePause';
+import { features, requiresAuthorFollowVerification } from '../platform/edition';
+import { readEditionNotice, shouldShowEditionNotice } from '../core/editionNotice';
+import { EditionNoticeDialog } from './EditionNoticeDialog';
+import { useAutomaticBackup } from './app/useAutomaticBackup';
+import { useClientUpdates } from './app/useClientUpdates';
+import { assertStorageUnchanged, getStoredSaveIdentity, setStoredSaveIdentity } from '../core/storage';
+import { useAppearance } from './app/useAppearance';
+import { NoticeCenter, useNotices } from './NoticeCenter';
+import { FestivalStoryPage } from './FestivalStories';
+import { advanceMidautumnStory, getActiveFestivalRun, startMidautumnStory } from '../core/festivalStories';
+import { SeasonalStoryPage } from './SeasonalStoryPage';
+import { advanceSeasonalStory, startSeasonalStory } from '../core/seasonalStories';
+import type { FestivalId } from '../core/festivalCalendar';
+import type { RecipeId } from '../core/companionActivityTypes';
+import { toggleItemFavorite, toggleRecipeFavorite } from '../core/favorites';
+import { isAlbumArtworkUnlocked } from './albumData';
+
+import { useImportGate, useSaveTransfer } from './app/useSaveTransfer';
+import { usePosterSharing } from './app/usePosterSharing';
+import { gachaActions } from './app/gachaActions';
+import { useTaskNavigation } from './app/useTaskNavigation';
+import { RewardDialog } from './app/RewardDialog';
+
+const AdventurePage = lazy(() => import('./AdventurePage').then(m => ({ default: m.AdventurePage })));
+const CommunityPage = lazy(() => import('./CommunityPage').then(m => ({ default: m.CommunityPage })));
+const MuseumPage = lazy(() => import('./MuseumPage').then(m => ({ default: m.MuseumPage })));
+const CommonDreamsPage = lazy(() => import('./CommonDreamsPage').then(m => ({ default: m.CommonDreamsPage })));
+const AchievementsPage = lazy(() => import('./AchievementsPage').then(m => ({ default: m.AchievementsPage })));
+const MemoryAlbum = lazy(() => import('./MemoryAlbum').then(m => ({ default: m.MemoryAlbum })));
+
+const getPomodoroRemainingMs = (pet: PetState) =>
+  pet.pomodoro.isRunning ? pet.pomodoro.phaseEndsAt - Date.now() : pet.pomodoro.pausedRemainingMs;
+
+const getPomodoroPhaseDurationMs = (pet: PetState) => {
+  if (pet.pomodoro.isRunning && pet.pomodoro.phaseStartedAt > 0 && pet.pomodoro.phaseEndsAt > pet.pomodoro.phaseStartedAt) {
+    return pet.pomodoro.phaseEndsAt - pet.pomodoro.phaseStartedAt;
+  }
+
+  const minutes = pet.pomodoro.phase === 'focus' ? pet.pomodoro.settings.focusMinutes : pet.pomodoro.settings.shortBreakMinutes;
+
+  return minutes * 60 * 1000;
+};
+
+const getPomodoroProgress = (pet: PetState) => {
+  const duration = getPomodoroPhaseDurationMs(pet);
+  if (duration <= 0) return 0;
+  const elapsed = duration - Math.max(0, getPomodoroRemainingMs(pet));
+  return Math.max(0, Math.min(100, (elapsed / duration) * 100));
+};
+
+type PomodoroSettingKey = keyof PomodoroDurations;
+type SoundOutcome = 'success' | 'blocked' | 'heart' | 'low_state';
+
+type WishQuickAction = PetState['dailyWish']['action'] | NonNullable<PetState['returnWelcome']>['action'];
+type AchievementCgPopup = { cgId: string; title: string; description: string; image: string; fileName: string };
+
+type PetAppProps = {
+  initialPet: PetState;
+  initialPersistenceError?: string;
+  initialActiveMod: ActivePetMod | null;
+  initialInstalledMods: readonly InstalledPetModSummary[];
+  onResetToPicker: (storedMod: ActivePetMod | null, installedMods: readonly InstalledPetModSummary[]) => void;
+};
+const achievementToastLabels = {
+  single: t('ui.achievements.toast.single'),
+  review: t('ui.achievements.toast.review'),
+  reviewTitle: t('ui.achievements.toast.reviewTitle'),
+};
+const achievementCgImages: Record<string, string> = {
+  good_ending_year_1: goodEndingImage,
+};
+
+const getInventoryCount = (pet: PetState, itemId: ItemId) => pet.inventory[itemId] ?? 0;
+const getDisplayItem = (items: readonly InventoryItemDefinition[], itemId: ItemId) => items.find((item) => item.id === itemId);
+const getActionSfx = (action: PetAction): SfxId => {
+  if (action === 'clean') return 'action_bath';
+  if (action === 'play' || action === 'work') return 'action_work_play_medicine';
+  return 'pet_touch';
+};
+
+const getItemSfx = (itemId: ItemId, item?: { kind: 'food' | 'item' | 'care' | 'garden' }): SfxId => {
+  const resolvedItem = item ?? getInventoryItem(itemId);
+  if (resolvedItem?.kind === 'food') return 'action_eat';
+  if (itemId === 'shampoo' || itemId === 'wet_wipes') return 'action_bath';
+  if (itemId === 'blanket' || itemId === 'soft_cloud_doll' || itemId === 'picture_book') return 'action_blanket';
+  if (itemId === 'medicine' || itemId === 'vitamin_tablet' || itemId === 'energy_drink') return 'action_work_play_medicine';
+  return 'pet_heart';
+};
+
+const getPetInteractionOutcome = (pet: PetState): SoundOutcome => {
+  if (
+    pet.isSleeping
+    || isPetLowEnergy(pet)
+    || isPetCriticallyHungry(pet)
+    || pet.health < petInteractionHeartHealthThreshold
+  ) {
+    return 'low_state';
+  }
+  return pet.mood >= petInteractionHeartMoodThreshold ? 'heart' : 'success';
+};
+
+export const PetApp = ({ initialPet, initialPersistenceError, initialActiveMod, initialInstalledMods, onResetToPicker }: PetAppProps) => {
+  const appearanceController = useAppearance();
+  const notices = useNotices();
+  const [communityRoute, setCommunityRoute] = useState<CommunityRoute>();
+  const [outpostRequest, setOutpostRequest] = useState<OutpostRequest>();
+  const [communityTab, setCommunityTab] = useState<CommunityTab>('village');
+  const [communityPlace, setCommunityPlace] = useState<CommunityPlace | null>(null);
+  const {
+    activePage,
+    isHomeRef,
+    utilityDialog,
+    setActivePage,
+    openUtilityDialog,
+    closeUtilityDialog,
+  } = useAppNavigation();
+  const [museumReturnPage, setMuseumReturnPage] = useState<'home' | 'commonDreams'>('commonDreams');
+
+  const [isPomodoroOpen, setPomodoroOpen] = useState(false);
+  const [festivalReplayId, setFestivalReplayId] = useState<string | null>(null);
+  const [selectedFestival, setSelectedFestival] = useState<{ festival: FestivalId; runId: string } | null>(() => {
+    const festival = getInitialFestival();
+    return festival ? { festival, runId: getActiveFestivalRun(initialPet, festival)?.id ?? `${festival}:${new Date().getFullYear()}` } : null;
+  });
+  const [festivalFromAlbum, setFestivalFromAlbum] = useState(false);
+  const [isAudioEnabled, setAudioEnabledState] = useState(() => getAudioEnabled());
+  const [language, setLanguageState] = useState<LanguageCode>(() => getLanguage());
+  const activityReturnRef = useRef<'kitchen' | 'play' | null>(null);
+  const [kitchenRecipeOpen, setKitchenRecipeOpen] = useState(false);
+  const [kitchenResume, setKitchenResume] = useState<Partial<KitchenViewState>>();
+  const [draftName, setDraftName] = useState(initialPet.name);
+  const [draftBirthday, setDraftBirthday] = useState<PetBirthday | undefined>(initialPet.birthday);
+  const [activeMod, setActiveMod] = useState<ActivePetMod | null>(initialActiveMod);
+  const [installedMods, setInstalledMods] = useState<readonly InstalledPetModSummary[]>(initialInstalledMods);
+  const [modMessage, setModMessage] = useState('');
+  const gate = useImportGate();
+  const { pendingImportedSave, isImportingSave, importInProgressRef } = gate;
+  const [isResetConfirmOpen, setResetConfirmOpen] = useState(false);
+  const [modDeleteConfirmId, setModDeleteConfirmId] = useState<string | null>(null);
+  const modDeletePendingRef = useRef(false);
+  const modChangePendingRef = useRef(false);
+  const [isDeletingMod, setIsDeletingMod] = useState(false);
+  const [isGoldenAppleUseConfirmOpen, setGoldenAppleUseConfirmOpen] = useState(false);
+  const [activeAchievementCategory, setActiveAchievementCategory] = useState<AchievementTabId>('all');
+  const [achievementCgPopup, setAchievementCgPopup] = useState<AchievementCgPopup | null>(null);
+  const [settingsInitialPage, setSettingsInitialPage] = useState<SettingsPage>('main');
+
+  const [isTimePauseDialogOpen, setTimePauseDialogOpen] = useState(false);
+
+  const itemIconMap = useMemo(() => resolveItemIcons(activeMod), [activeMod]);
+  const itemRegistry = useMemo(() => createItemRegistry(activeMod, itemIconMap), [activeMod, itemIconMap]);
+  const lastRewardOrigin = useRef<RewardOrigin>();
+  const neighbors = useMemo(
+    () => getNeighborIdentities(installedMods, activeMod?.manifest.id),
+    [activeMod?.manifest.id, installedMods],
+  );
+  const eventContext = useMemo<NeighborEventContext>(() => ({
+    neighbors,
+    giftCandidates: getShopDefinitions(itemRegistry).map((item) => ({
+      itemId: item.id,
+      displayName: item.displayName,
+      price: item.price,
+    })),
+  }), [itemRegistry, neighbors]);
+  const { pet, petRef, setPet, setPetWithFeedback, setPetWithEventFeedback, commitPet, achievementToast, setAchievementToast, persistenceError, retryPersistence, adoptCommittedPet, saveAction, saveListeningReceipt, timePauseBusy, freezeTime, resumeTime } = usePetSession(initialPet, isHomeRef, eventContext, initialPersistenceError, notices.notify);
+  const actorId = activeMod?.manifest.id ?? 'official.furo';
+  const musicBlocked = Boolean(persistenceError || pendingImportedSave || isImportingSave || timePauseBusy);
+  const handleToggleItemFavorite = (id: ItemId) => {
+    if (persistenceError || pendingImportedSave || isImportingSave || timePauseBusy) return;
+    setPet(current => toggleItemFavorite(current, id));
+  };
+  const handleToggleRecipeFavorite = (id: RecipeId) => {
+    if (persistenceError || pendingImportedSave || isImportingSave || timePauseBusy) return;
+    setPet(current => toggleRecipeFavorite(current, id));
+  };
+  const music = useMusicCompanion({ pet, petRef, actorId, blocked: musicBlocked, save: saveAction, saveListeningReceipt, commit: commitPet });
+  const notificationController = useSystemNotifications({ pet, blocked: musicBlocked, notify: notices.notify, onOpen: target => {
+    if (target === 'music' || target === 'partnerSchedule' || target === 'adventure') setActivePage(target);
+    else if (target === 'pomodoro') { setActivePage('home'); setPomodoroOpen(true); }
+    else {
+      setActivePage('community');
+      setCommunityTab(target === 'fishing' ? 'fishing' : target === 'ranch' ? 'farm' : 'field');
+      setCommunityPlace(target === 'fishing' ? 'pond' : target === 'garden' ? 'orchard' : target === 'ranch' ? 'coop' : 'field');
+    }
+  } });
+  const startMusic = () => {
+    if (musicBlocked) return;
+    setAudioEnabled(true);
+    setAudioEnabledState(true);
+    music.start();
+    void unlockAudio();
+  };
+  const finishMusic = async () => {
+    const hearts = await music.finish();
+    if (hearts === 0) notices.notify(pet.timePause ? '陪伴已结束，已有的聆听进度会保留。' : `陪伴已结束，未满 ${musicHeartIntervalMs / 60_000} 分钟的聆听进度会留到下次。`, 'info');
+  };
+  const musicControls = { playback: music.playback, pendingListeningMs: music.pendingListeningMs, blocked: musicBlocked || music.busy,
+    onStart: startMusic, onPause: music.pause, onFinish: finishMusic };
+  const backupController = useAutomaticBackup(petRef, getStoredSaveIdentity() ?? activeMod?.manifest, Boolean(persistenceError || pendingImportedSave || isImportingSave || timePauseBusy || pet.timePause));
+  const updateController = useClientUpdates();
+  const [editionNoticeVisible, setEditionNoticeVisible] = useState(() => shouldShowEditionNotice(readEditionNotice()));
+  const completedFocusCountRef = useRef(pet.pomodoro.completedFocusCount);
+  const lastHeartExchangeAtRef = useRef(0);
+  const [isHeartExchangeCoolingDown, setHeartExchangeCoolingDown] = useState(false);
+  const hasLoadedModRef = useRef(false);
+  const isInventoryOpen = utilityDialog === 'inventory';
+  const isShopOpen = utilityDialog === 'shop';
+  const isBoostCardOpen = utilityDialog === 'boostCards';
+  const isGachaOpen = utilityDialog === 'gacha';
+  const isSettingsOpen = activePage === 'settings';
+  const openSettings = (page: SettingsPage = 'main') => { playAfterUnlock('open'); setDraftName(pet.name); setDraftBirthday(pet.birthday); setSettingsInitialPage(page); setActivePage('settings'); };
+
+  useEffect(() => {
+    setActiveMod(initialActiveMod);
+    const identityBirthday = initialActiveMod ? initialActiveMod.manifest.birthday : defaultPetBirthday;
+    setPet((current) => withBackfilledBirthday(current, identityBirthday));
+    setDraftBirthday(petRef.current.birthday);
+    if (initialActiveMod) {
+      setModMessage(t('ui.settings.mod.active', { name: initialActiveMod.manifest.name, version: initialActiveMod.manifest.version }));
+    }
+    hasLoadedModRef.current = true;
+  }, [initialActiveMod]);
+
+  const petStatusImageMap = useMemo(() => resolvePetStatusImages(activeMod), [activeMod]);
+  const {
+    pendingImageSave, requestImageSave, handleCancelImageSave, handleConfirmImageSave, shareBusy,
+    getSharePetName, handleSaveProfileCard, handleSaveYearReviewCard, handleSaveGachaCard,
+    yearCardSaveFeedback, gachaCardSaveFeedback, setGachaCardSaveFeedback,
+  } = usePosterSharing({ petRef, activeMod, setModMessage, petStatusImageMap, itemIconMap, notices });
+  const petActivityImageMap = useMemo(() => resolvePetActivityImages(activeMod), [activeMod]);
+  const activityHappyPortrait = (activeMod ? activeMod.petImageUrls.happy : petActivityImageMap.happy) ?? petStatusImageMap.content;
+  const memoryAchievement = (activePage === 'home' || activePage === 'memories') && pet.achievements.unlockedCgIds.length
+    ? achievementDefinitions.find(entry => entry.reward.cgId && isAlbumArtworkUnlocked(pet, entry)) : undefined;
+  const memoryCgId = memoryAchievement?.reward.cgId;
+  const memoryArt = memoryCgId ? activeMod?.cgImageUrls[memoryCgId as keyof typeof activeMod.cgImageUrls] ?? achievementCgImages[memoryCgId] : undefined;
+  const activityWorkingPortrait = (activeMod ? activeMod.petImageUrls.work_food : petActivityImageMap.work_food) ?? petStatusImageMap.content;
+  const displayInventoryItems = useMemo(() => getInventoryDefinitions(itemRegistry, pet.inventory), [itemRegistry, pet.inventory]);
+  const inventoryController = useInventoryController();
+  const displayShopItems = useMemo(() => getShopDefinitions(itemRegistry), [itemRegistry]);
+  const getStatusLabel = (status: PetStatus) => getModStatusText(activeMod, status) ?? t(`pet.status.${status}`);
+  const ownedItems = displayInventoryItems;
+  const isLowEnergy = isPetLowEnergy(pet);
+  const isCriticallyHungry = isPetCriticallyHungry(pet);
+  const nextUpgradeCost = getNextUpgradeHeartCost(pet);
+  const canUpgrade = nextUpgradeCost > 0 && pet.hearts >= nextUpgradeCost;
+  const canRunPomodoro = canStartPomodoro(pet);
+  const pomodoroRemainingMs = getPomodoroRemainingMs(pet);
+  const pomodoroProgress = getPomodoroProgress(pet);
+  const showPomodoroPanel = isPomodoroOpen;
+  const pomodoroStartTitle = isLowEnergy
+    ? t('ui.pomodoro.lowEnergyTitle')
+    : pet.health <= getPetStatThreshold(pet, pomodoroMinHealthThreshold)
+      ? t('ui.pomodoro.lowHealthTitle')
+      : undefined;
+  const isPomodoroActionDisabled = !pet.pomodoro.isRunning && !canRunPomodoro;
+  const currentBgmMode = getPageBgmMode(activePage, isShopOpen, pet.isSleeping, communityTab);
+  useWorldAudioFeedback(pet, activePage === 'community' && communityPlace === 'orchard' ? 'garden' : activePage, Boolean(persistenceError || pendingImportedSave || isImportingSave || timePauseBusy || pet.timePause), actorId);
+  const gardenReminder = getGardenReminder(pet);
+
+  const handleOpenCommunity = () => {
+    const fishing = petRef.current.community.fishing;
+    setCommunityTab(fishing.active || fishing.pending ? 'fishing' : 'village');
+    setCommunityPlace(fishing.active || fishing.pending ? 'pond' : null);
+    setActivePage('community');
+  };
+  const handleOpenMarket = () => {
+    setCommunityTab('village');
+    setCommunityPlace('market');
+    setActivePage('community');
+  };
+  const handleOpenFishing = () => {
+    setCommunityTab('fishing');
+    setCommunityPlace(null);
+    setActivePage('community');
+  };
+  const handleOpenOutpost = (request?: OutpostRequest) => {
+    setCommunityRoute(undefined);
+    setOutpostRequest(request);
+    setActivePage('adventure');
+  };
+
+  const gardenController = useGardenController({ petRef, setPet, setPetWithFeedback, commitPet, playAfterUnlock, neighbors });
+  const rewardController = useRewardController({ pet, petRef, saveAction, commitPet, hasLoadedModRef, playAfterUnlock });
+  const {
+    clearConfirm: gardenClearConfirm,
+    resetClearConfirm: resetGardenClearConfirm,
+    unlockSlot: handleUnlockGardenSlot,
+    plantTree: handlePlantTree,
+    recycleSapling: handleRecycleGardenSapling,
+    waterTree: handleWaterTree,
+    fertilizeTree: handleFertilizeTree,
+    useNutrient: handleGardenNutrient,
+    harvestTree: handleHarvestTree,
+    requestClear: handleRequestClearGardenSlot,
+    cancelClear: handleCancelGardenClear,
+    confirmClear: handleConfirmGardenClear,
+    upgradeTool: handleUpgradeGardenTool,
+    commitAction: commitGardenAction,
+  } = gardenController;
+  const {
+    activeReward: activeRewardPopup,
+    closeActiveReward,
+    enqueueReward,
+    availableFloatingReward,
+    hasClaimedAcknowledgementsGift,
+    hasClaimedGardenCompensation,
+    claimDateRewards,
+    claimFloatingReward: handleClaimFloatingReward,
+    claimAcknowledgementsGift: handleClaimAcknowledgementsGift,
+    claimGardenCompensation: handleClaimGardenCompensation,
+  } = rewardController;
+  const activities = useCompanionActivities(pet, actorId, utilityDialog === 'play' && !activeRewardPopup && !achievementCgPopup && !pendingImageSave, Boolean(persistenceError || pendingImportedSave || isImportingSave || timePauseBusy || pet.timePause), setPetWithEventFeedback, commitPet);
+  const openKitchenFromLink = (recipe?: RecipeId) => {
+    activityReturnRef.current = null;
+    setKitchenResume(undefined);
+    setKitchenRecipeOpen(Boolean(recipe));
+    if (recipe) { activities.setRecipeId(recipe); activities.setBanana(false); activities.setQuantity(1); }
+    activities.update((current) => claimKitchenStarter(pauseMiniGame(current)));
+    openUtilityDialog('kitchen');
+  };
+  const { taskWater, setTaskWater, taskVisit, tracker } = useTaskNavigation({
+    pet, activePage, setActivePage, setCommunityTab, setCommunityPlace, setMuseumReturnPage,
+    handleOpenOutpost, openKitchenFromLink, setQuantity: activities.setQuantity,
+  });
+  const openKitchen = () => { setActivePage('home'); openKitchenFromLink(); };
+  const selectedFestivalRunId = festivalReplayId ?? selectedFestival?.runId;
+  const festivalRun = selectedFestivalRunId ? pet.festivalStories.runs[selectedFestivalRunId] : undefined;
+  const viewedFestival = festivalRun?.festival ?? selectedFestival?.festival;
+  const openFestival = (festival: FestivalId, fromAlbum = false) => {
+    setFestivalReplayId(null);
+    setSelectedFestival({ festival, runId: getActiveFestivalRun(pet, festival)?.id ?? `${festival}:${new Date().getFullYear()}` });
+    setFestivalFromAlbum(fromAlbum);
+    setActivePage('festival');
+  };
+  const festivalBackToAlbum = Boolean(festivalReplayId) || festivalFromAlbum;
+  const festivalProps = {
+    pet, replay: Boolean(festivalReplayId), backToAlbum: festivalBackToAlbum, blocked: Boolean(persistenceError || pendingImportedSave || isImportingSave),
+    onBack: () => setActivePage(festivalBackToAlbum ? 'memories' : 'home'),
+    onAlbum: () => setActivePage('memories'),
+    onKitchen: openKitchenFromLink,
+  };
+  const openPlay = () => {
+    setActivePage('home');
+    activities.update((current) => resumeMiniGame(current, actorId, Date.now()));
+    openUtilityDialog('play');
+  };
+  const toyIntegration = useToyIntegration({
+    pet,
+    petRef,
+    activeMod,
+    setPet: setPetWithEventFeedback, saveAction, blocked: musicBlocked,
+    commitPet,
+    onMessage: setModMessage,
+    onAuthorReward: (tickets) => {
+      playAfterUnlock('notification');
+      enqueueReward({
+        id: authorFollowGiftRewardId,
+        title: t(requiresAuthorFollowVerification() ? 'ui.settings.author.rewardTitle' : 'ui.settings.author.visitRewardTitle'),
+        message: t(requiresAuthorFollowVerification() ? 'ui.settings.author.rewardMessage' : 'ui.settings.author.visitRewardMessage', { count: tickets }),
+        gachaTickets: tickets,
+        items: [],
+      });
+    },
+  });
+
+  useEffect(() => {
+    syncBgm(currentBgmMode);
+  }, [currentBgmMode, isAudioEnabled]);
+
+  useEffect(() => {
+    if (!musicBlocked && !pet.timePause) claimDateRewards();
+  }, [pet.saveMetadata.id, pet.timeGuard.maxDailyDateKey, new Date(pet.lastUpdatedAt).toDateString(), pet.birthday?.month, pet.birthday?.day, activeMod, musicBlocked, pet.timePause, pet.dailyLoginRewardDateKey]);
+
+  useEffect(() => {
+    if (pet.pomodoro.completedFocusCount > completedFocusCountRef.current) {
+      playSfx('notification');
+    }
+    completedFocusCountRef.current = pet.pomodoro.completedFocusCount;
+  }, [pet.pomodoro.completedFocusCount]);
+
+  useEffect(() => {
+    if (activePage === 'home' && pet.achievements.pendingReviewNotice && !achievementToast) {
+      setAchievementToast({ kind: 'review' });
+    }
+  }, [activePage, achievementToast, pet.achievements.pendingReviewNotice]);
+
+  const handleAudioToggle = () => {
+    const nextEnabled = !isAudioEnabled;
+    setAudioEnabled(nextEnabled);
+    setAudioEnabledState(nextEnabled);
+    if (nextEnabled) {
+      void unlockAudio().then(() => {
+        syncBgm(currentBgmMode);
+        playSfx('tap');
+      });
+    }
+  };
+
+  const saveWithSound = (next: PetState, sound: SfxId) => {
+    if (saveAction(commitPet(next), 'action')) playSfx(sound);
+  };
+  const handleAction = (action: PetAction) => {
+    playAfterUnlock('tap');
+    const current = petRef.current;
+    const next = applyPetAction(current, action);
+    const actionSucceeded = next.recentEvent !== current.recentEvent || next.recentActivity !== current.recentActivity;
+    saveWithSound(next, actionSucceeded ? getActionSfx(action) : 'error');
+  };
+
+  const handleBuyItem = (itemId: ItemId, quantity: number) => {
+    playAfterUnlock('tap');
+    const current = petRef.current;
+    const beforeCount = getInventoryCount(current, itemId);
+    const beforeCoins = current.coins;
+    const item = getItemDefinition(itemRegistry, itemId);
+    const next = buyItem(current, itemId, Date.now(), { item, quantity });
+    const didGainItem = getInventoryCount(next, itemId) > beforeCount;
+    const didSpendCoins = next.coins < beforeCoins;
+    saveWithSound(next, didGainItem ? (didSpendCoins ? 'purchase' : 'coin') : 'error');
+  };
+
+  const handleExchangeHeart = () => {
+    const now = Date.now();
+    if (now - lastHeartExchangeAtRef.current < heartExchangeCooldownMs) {
+      playAfterUnlock('error');
+      return;
+    }
+
+    lastHeartExchangeAtRef.current = now;
+    setHeartExchangeCoolingDown(true);
+    window.setTimeout(() => setHeartExchangeCoolingDown(false), heartExchangeCooldownMs);
+    playAfterUnlock('tap');
+
+    const current = petRef.current;
+    const beforeCoins = current.coins;
+    const beforeHearts = current.hearts;
+    const next = exchangeHeartForCoins(current, now);
+    const didExchange = next.coins > beforeCoins && next.hearts < beforeHearts;
+    saveWithSound(next, didExchange ? 'coin' : 'error');
+  };
+
+  const useItemNow = (itemId: ItemId, quantity = 1, suppressGoldenAppleConfirm = false) => {
+    playAfterUnlock('tap');
+    const current = petRef.current;
+    const currentWithPreference = suppressGoldenAppleConfirm
+      ? { ...current, suppressGoldenAppleUseConfirm: true }
+      : current;
+    const beforeCount = getInventoryCount(currentWithPreference, itemId);
+    const displayItem = getDisplayItem(displayInventoryItems, itemId);
+    const item = getItemDefinition(itemRegistry, itemId);
+    const next = useInventoryItem(currentWithPreference, itemId, Date.now(), {
+      actorId: activeMod?.manifest.id ?? 'official.furo',
+      favoriteFoodIds: getModFavoriteFoodIds(activeMod),
+      favoriteText: (amount) => formatFavoriteFoodText(activeMod, amount),
+      itemName: displayItem?.displayName,
+      item,
+      quantity,
+    });
+    saveWithSound(next, getInventoryCount(next, itemId) < beforeCount ? getItemSfx(itemId, item) : 'error');
+  };
+  const handleInteract = () => {
+    const outcome = getPetInteractionOutcome(petRef.current);
+    playAfterUnlock(outcome === 'heart' ? 'pet_heart' : outcome === 'low_state' ? 'pet_low_state' : 'pet_touch');
+    setPetWithFeedback((current) => commitPet(interactWithPet(current)));
+  };
+
+  const handleOpenShop = (category?: ItemBrowseCategory) => {
+    activityReturnRef.current = getStorageReturnTarget(utilityDialog, activityReturnRef.current);
+    playAfterUnlock('open');
+    inventoryController.prepareOpen(category);
+    setPet((current) => recordPetInteraction(current));
+    openUtilityDialog('shop');
+  };
+
+  const handleCloseShop = () => {
+    playAfterUnlock('close');
+    const returnTo = activityReturnRef.current;
+    activityReturnRef.current = null;
+    if (returnTo) openUtilityDialog(returnTo); else closeUtilityDialog();
+  };
+
+  const handleOpenInventory = () => {
+    activityReturnRef.current = getStorageReturnTarget(utilityDialog, activityReturnRef.current);
+    playAfterUnlock('open');
+    inventoryController.prepareOpen('food');
+    setPet((current) => recordPetInteraction(current));
+    openUtilityDialog('inventory');
+  };
+
+  const handleCloseInventory = () => {
+    handleCloseShop();
+  };
+
+  const handleOpenGarden = () => {
+    playAfterUnlock('open');
+    setCommunityTab('village');
+    setCommunityPlace('orchard');
+    setActivePage('community');
+    setPet((current) => recordPetInteraction(current));
+  };
+
+  const handleCloseGarden = () => {
+    playAfterUnlock('close');
+    resetGardenClearConfirm();
+    setCommunityPlace(null);
+  };
+
+  const handleOpenPartnerSchedule = () => {
+    playAfterUnlock('open');
+    setActivePage('partnerSchedule');
+    setPet((current) => recordPetInteraction(current));
+  };
+
+  const handleClosePartnerSchedule = () => {
+    playAfterUnlock('close');
+    setActivePage('home');
+  };
+
+  const handleStartPartnerSchedule = (offerId: string) => {
+    playAfterUnlock('tap');
+    const neighbor = petRef.current.partnerSchedule.neighborOfferId === offerId
+      ? selectNeighborReference(offerId, neighbors)
+      : undefined;
+    const next = startPartnerSchedule(petRef.current, offerId, Date.now(), neighbor);
+    const didStart = next.partnerSchedule.active?.offerId === offerId;
+    saveWithSound(next, didStart ? 'action_work_play_medicine' : 'error');
+  };
+
+  const handleRefreshPartnerSchedule = (boardKey: string) => {
+    playAfterUnlock('tap');
+    const current = petRef.current;
+    const next = refreshPartnerScheduleOffers(current, boardKey);
+    saveWithSound(next, next.hearts < current.hearts ? 'coin' : 'error');
+  };
+
+  const handleClaimPartnerSchedule = (choice: PartnerScheduleRewardChoice) => {
+    playAfterUnlock('tap');
+    const current = petRef.current;
+    const hadResult = Boolean(current.partnerSchedule.pendingResult);
+    const neighborName = resolveNeighborName(current.partnerSchedule.pendingResult?.neighbor, neighbors);
+    const next = claimPartnerScheduleResult(current, choice, Date.now(), neighborName);
+    saveWithSound(next, hadResult && !next.partnerSchedule.pendingResult ? 'coin' : 'error');
+  };
+
+  const handleUseItem = (itemId: ItemId, quantity: number) => {
+    if (itemId === 'golden_apple' && !petRef.current.suppressGoldenAppleUseConfirm) {
+      playAfterUnlock('tap');
+      setGoldenAppleUseConfirmOpen(true);
+      return;
+    }
+    useItemNow(itemId, quantity);
+  };
+
+  const handleSuppressGoldenAppleUseConfirm = () => {
+    setGoldenAppleUseConfirmOpen(false);
+    useItemNow('golden_apple', 1, true);
+  };
+
+  const handleConfirmPartnerScheduleCancel = () => {
+    playAfterUnlock('close');
+    setPetWithFeedback((current) => commitPet(cancelPartnerSchedule(current)));
+  };
+
+  const handleOpenBoostCards = () => {
+    playAfterUnlock('open');
+    openUtilityDialog('boostCards');
+  };
+
+  const handleCloseBoostCards = () => {
+    playAfterUnlock('close');
+    closeUtilityDialog();
+  };
+
+  const handleBuyBoostCard = (cardId: BoostCardId) => {
+    commitGardenAction((current) => buyBoostCard(current, cardId), 'purchase');
+  };
+
+  const handleClaimBoostCardReward = () => {
+    playAfterUnlock('tap');
+    const result = claimBoostCardDailyReward(petRef.current, eventContext);
+    if (!saveAction(commitPet(result.pet), 'action')) return;
+    playSfx(result.coins > 0 ? 'coin' : 'error');
+    if (result.coins > 0) {
+      enqueueReward({
+        id: `boost_card:${result.pet.boostCards.dailyDateKey}`,
+        title: t(result.gift ? 'ui.boostCards.rewardGiftTitle' : 'ui.boostCards.rewardCoinsTitle'),
+        message: result.pet.recentEvent,
+        coins: result.coins,
+        items: result.gift ? [{ itemId: result.gift.itemId, amount: result.gift.itemAmount }] : [],
+      });
+      closeUtilityDialog();
+    }
+  };
+
+  const handleOpenGacha = () => {
+    playAfterUnlock('open');
+    openUtilityDialog('gacha');
+  };
+
+  const handleCloseGacha = () => {
+    playAfterUnlock('close');
+    closeUtilityDialog();
+  };
+
+  const {
+    handleGachaDraw, handleHeartGachaDraw, handleClaimGachaStarterGift,
+    handleGoldenOnlyGachaDraw, handleExchangeSpecialGachaTickets,
+  } = gachaActions({ petRef, saveAction, commitPet });
+  const handleOpenCommonDreams = () => {
+    playAfterUnlock('open');
+    setPet((current) => markClassicEndgameUnlockSeen(current));
+    setActivePage('commonDreams');
+  };
+
+  const handleCloseCommonDreams = () => {
+    playAfterUnlock('close');
+    setActivePage('home');
+  };
+
+  const handleOpenMuseum = (from: 'home' | 'commonDreams') => {
+
+    playAfterUnlock('open');
+    setMuseumReturnPage(from);
+    setActivePage('museum');
+  };
+
+  const commitEndgameAction = (updater: (current: PetState) => PetState) => {
+    playAfterUnlock('tap');
+    setPetWithFeedback((current) => commitPet(updater(current)));
+  };
+
+  const handleOpenAchievements = () => {
+    playAfterUnlock('open');
+    setAchievementToast(null);
+    setActivePage('achievements');
+  };
+
+  const handleCloseAchievements = () => {
+    playAfterUnlock('close');
+    setAchievementToast(null);
+    setPet((current) => markAchievementReviewSeen(current));
+    setActivePage('home');
+  };
+
+  const handleClaimAchievementReward = (id: AchievementId) => {
+    const current = petRef.current;
+    const next = claimAchievementReward(current, id);
+    saveWithSound(next, next.achievements !== current.achievements ? 'coin' : 'error');
+  };
+
+  const handleClaimAllAchievementRewards = () => {
+    const result = claimAllAchievementRewards(petRef.current);
+    saveWithSound(result.pet, result.claimedIds.length ? 'coin' : 'error');
+  };
+
+  const handleOpenAchievementCg = (achievement: typeof achievementDefinitions[number]) => {
+    const cgId = achievement.reward.cgId;
+    const image = cgId ? activeMod?.cgImageUrls[cgId as keyof typeof activeMod.cgImageUrls] ?? achievementCgImages[cgId] : undefined;
+    if (!cgId || !isAlbumArtworkUnlocked(petRef.current, achievement) || !image) {
+      playAfterUnlock('error');
+      return;
+    }
+    playAfterUnlock('open');
+    setAchievementCgPopup({ cgId, title: achievement.title, description: achievement.description, image, fileName: `${achievement.id}.png` });
+  };
+
+  const handleSaveAchievementCg = () => {
+    if (!achievementCgPopup || !petRef.current.achievements.unlockedCgIds.includes(achievementCgPopup.cgId)) return;
+    playAfterUnlock('tap');
+    requestImageSave({
+      kind: 'achievement',
+      cgId: achievementCgPopup.cgId,
+      fileName: achievementCgPopup.fileName,
+      imageUrl: achievementCgPopup.image,
+    });
+  };
+
+  const handleCloseAchievementCg = () => {
+    playAfterUnlock('close');
+    setAchievementCgPopup(null);
+  };
+
+  const handleOpenPomodoro = () => {
+    const willOpen = !isPomodoroOpen;
+    playAfterUnlock(willOpen ? 'open' : 'close');
+    setPet((current) => recordPetInteraction(current));
+    setPomodoroOpen(willOpen);
+  };
+
+  const handleTogglePomodoro = () => {
+    if (isPomodoroActionDisabled) {
+      playAfterUnlock('error');
+      return;
+    }
+    playAfterUnlock(petRef.current.pomodoro.isRunning ? 'tap' : 'pet_read');
+    setPomodoroOpen(true);
+    setPet((current) => commitPet(current.pomodoro.isRunning ? pausePomodoro(current) : startPomodoro(current)));
+  };
+
+  const handleResetPomodoro = () => {
+    playAfterUnlock('notification');
+    setPomodoroOpen(true);
+    setPet((current) => commitPet(resetPomodoro(current)));
+  };
+
+  const handleUpgrade = () => {
+    playAfterUnlock(canUpgrade ? 'pet_heart' : 'error');
+    setPetWithFeedback((current) => commitPet(upgradePet(current)));
+  };
+
+  const handlePomodoroSettingChange = (key: PomodoroSettingKey, value: number) => {
+    if (!Number.isFinite(value)) return;
+    setPet((current) => updatePomodoroSettings(current, { [key]: value }));
+  };
+
+  const handleSaveProfile = () => {
+    playAfterUnlock('tap');
+    setPetWithFeedback((current) => updatePetProfile(current, features.rename ? draftName : current.name, draftBirthday));
+  };
+
+  const handleOpenHelp = () => {
+    setModMessage('');
+    setPet((current) => (current.hasOpenedHelp ? current : { ...current, hasOpenedHelp: true }));
+    void toyIntegration.loadAuthorContent();
+  };
+
+  const handleClaimDailyWish = () => {
+    playAfterUnlock('tap');
+    const current = petRef.current;
+    const beforeClaimedAt = current.dailyWish.claimedAt;
+    const next = claimDailyWishReward(current);
+    const didClaim = next.dailyWish.claimedAt !== beforeClaimedAt;
+    saveWithSound(next, didClaim ? 'coin' : 'error');
+  };
+
+  const completeFeedWishAction = () => {
+    const foodItem = displayInventoryItems.find((item) => item.usable && item.kind === 'food' && item.id !== 'golden_apple' && getInventoryCount(petRef.current, item.id) > 0);
+    if (!foodItem) {
+      handleOpenShop('food');
+      return;
+    }
+
+    playAfterUnlock('tap');
+    const current = petRef.current;
+    const beforeCount = getInventoryCount(current, foodItem.id);
+    const displayItem = getDisplayItem(displayInventoryItems, foodItem.id);
+    const item = getItemDefinition(itemRegistry, foodItem.id);
+    const next = useInventoryItem(current, foodItem.id, Date.now(), {
+      actorId: activeMod?.manifest.id ?? 'official.furo',
+      favoriteFoodIds: getModFavoriteFoodIds(activeMod),
+      favoriteText: (amount) => formatFavoriteFoodText(activeMod, amount),
+      itemName: displayItem?.displayName,
+      item,
+    });
+    saveWithSound(next, getInventoryCount(next, foodItem.id) < beforeCount ? getItemSfx(foodItem.id, item) : 'error');
+  };
+
+  const handleWishQuickAction = (action: WishQuickAction) => {
+    switch (action) {
+      case 'feed':
+        completeFeedWishAction();
+        return;
+      case 'touch':
+        handleInteract();
+        return;
+      case 'clean':
+      case 'play':
+      case 'sleep':
+        handleAction(action);
+        return;
+      case 'work':
+        handleOpenPartnerSchedule();
+        return;
+    }
+  };
+
+  const handleDailyWishButton = () => {
+    const wish = petRef.current.dailyWish;
+    if (wish.claimedAt) {
+      playAfterUnlock('error');
+      return;
+    }
+    if (wish.completedAt) {
+      handleClaimDailyWish();
+      return;
+    }
+    handleWishQuickAction(wish.action);
+  };
+
+  const handleClaimReturnWelcome = () => {
+    playAfterUnlock('tap');
+    const current = petRef.current;
+    const beforeClaimedAt = current.returnWelcome?.claimedAt;
+    const next = claimReturnWelcomeReward(current);
+    const didClaim = next.returnWelcome?.claimedAt !== beforeClaimedAt;
+    saveWithSound(next, didClaim ? 'coin' : 'error');
+  };
+
+  const handleReturnWelcomeButton = () => {
+    const welcome = petRef.current.returnWelcome;
+    if (!welcome) return;
+    if (welcome.claimedAt) {
+      playAfterUnlock('error');
+      return;
+    }
+    if (welcome.completedAt) {
+      handleClaimReturnWelcome();
+      return;
+    }
+    handleWishQuickAction(welcome.action);
+  };
+
+  const handleLanguageChange = (nextLanguage: LanguageCode) => {
+    if (nextLanguage === language) return;
+    setLanguage(nextLanguage);
+    setLanguageState(nextLanguage);
+    window.location.reload();
+  };
+
+  const handleReset = () => {
+    playAfterUnlock('tap');
+    setResetConfirmOpen(true);
+  };
+
+  const handleCancelReset = () => {
+    playAfterUnlock('close');
+    setResetConfirmOpen(false);
+  };
+
+  const handleConfirmReset = async () => {
+    playAfterUnlock('tap');
+    try { await music.detach(true); await notificationController.clear(); clearPet(); }
+    catch { notificationController.resume(); setModMessage(t('ui.backup.recoveryStorage')); setResetConfirmOpen(false); return; }
+    onResetToPicker(activeMod, installedMods);
+    setDraftName(defaultPetName);
+    setDraftBirthday(defaultPetBirthday);
+    setPomodoroOpen(false);
+    closeUtilityDialog();
+    setResetConfirmOpen(false);
+  };
+
+  const handleModFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
+    if (!features.importMod) return;
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || modChangePendingRef.current || modDeletePendingRef.current || importInProgressRef.current) return;
+
+    modChangePendingRef.current = true;
+    try {
+      const parsed = await parsePetModZip(file);
+      await installPetMod(parsed);
+      setInstalledMods(await listInstalledPetMods());
+      if (activeMod?.manifest.id === parsed.manifest.id) {
+        const oldDefaultName = activeMod.manifest.defaultPetName;
+        const loaded = await loadPetMod(parsed.manifest.id);
+        if (!loaded) throw new Error(t('ui.settings.mod.loadFailed'));
+        await music.detach();
+        setStoredSaveIdentity(loaded.manifest);
+        setActiveMod(loaded);
+        setPet((current) => ({
+          ...withPetIdentityBirthday(current, parsed.manifest.birthday),
+          name: current.name === oldDefaultName ? parsed.manifest.defaultPetName : current.name,
+        }));
+        setDraftName((current) => current === oldDefaultName ? parsed.manifest.defaultPetName : current);
+        setDraftBirthday(parsed.manifest.birthday);
+      }
+      setModMessage(
+        parsed.warnings.length > 0
+          ? t('ui.settings.mod.importedWithFallback', { name: parsed.manifest.name, count: parsed.warnings.length })
+          : t('ui.settings.mod.installed', { name: parsed.manifest.name }),
+      );
+      setSaveText('');
+    } catch (error) {
+      setModMessage(error instanceof Error ? error.message : t('ui.settings.mod.importFailed'));
+      playSfx('error');
+    } finally {
+      modChangePendingRef.current = false;
+    }
+  };
+
+  const handleActivateMod = async (modId: string) => {
+    if (modChangePendingRef.current || modDeletePendingRef.current || importInProgressRef.current) return;
+    modChangePendingRef.current = true;
+    try {
+      const loaded = await preparePetMod(modId);
+      if (!loaded) throw new Error(t('ui.settings.mod.loadFailed'));
+      const oldDefaultName = activeMod?.manifest.defaultPetName ?? defaultPetName;
+      assertStorageUnchanged();
+      await music.detach();
+      const saved = saveAction({
+        ...applyPetModProfile(petRef.current, oldDefaultName, loaded.manifest),
+        recentEvent: loaded.manifest.texts?.recentEvent ?? t('ui.settings.mod.switched', { name: loaded.manifest.name }),
+      }, 'quiet', loaded.manifest);
+      if (!saved) throw new Error('角色切换未保存，请先处理存档提示后重试。');
+      adoptPreparedPetMod();
+      setActiveMod(loaded);
+      setDraftName(saved.name);
+      setDraftBirthday(saved.birthday);
+      setSaveText('');
+      setModMessage(t('ui.settings.mod.active', { name: loaded.manifest.name, version: loaded.manifest.version }));
+    } catch (error) {
+      setModMessage(error instanceof Error ? error.message : t('ui.settings.mod.loadFailed'));
+      playSfx('error');
+    } finally {
+      discardPreparedPetMod();
+      modChangePendingRef.current = false;
+    }
+  };
+
+  const handleRestoreDefaultMods = async () => {
+    try {
+      restoreBuiltinPetMods();
+      setInstalledMods(await listInstalledPetMods());
+      setModMessage('默认四位伙伴已恢复。');
+    } catch (error) {
+      setModMessage(error instanceof Error ? error.message : t('ui.settings.mod.restoreFailed'));
+    }
+  };
+
+  const handleConfirmDeleteMod = async () => {
+    const modId = modDeleteConfirmId;
+    if (!modId || modDeletePendingRef.current || modChangePendingRef.current || importInProgressRef.current) return;
+    modDeletePendingRef.current = true;
+    setIsDeletingMod(true);
+    const target = installedMods.find((mod) => mod.manifest.id === modId);
+    try {
+      const wasActive = activeMod?.manifest.id === modId;
+      const oldDefaultName = wasActive ? activeMod?.manifest.defaultPetName : undefined;
+      assertStorageUnchanged();
+      const available = getAvailablePetModManifests(getPetModLibraryState());
+      if (available.length <= petModMinimumCount) throw new Error(petModMinimumMessage);
+      const replacement = wasActive ? await preparePetMod(available.find(mod => mod.id !== modId)!.id) : null;
+      if (wasActive && !replacement) throw new Error(t('ui.settings.mod.loadFailed'));
+      if (wasActive) await music.detach();
+      assertStorageUnchanged();
+      await deletePetMod(modId);
+      if (replacement) {
+        adoptPreparedPetMod();
+        setStoredSaveIdentity(replacement.manifest);
+        setActiveMod(replacement);
+        setPet((current) => ({
+          ...withPetIdentityBirthday(current, replacement.manifest.birthday),
+          name: oldDefaultName && current.name === oldDefaultName ? replacement.manifest.defaultPetName : current.name,
+        }));
+        setDraftName((current) => oldDefaultName && current === oldDefaultName ? replacement.manifest.defaultPetName : current);
+        setDraftBirthday(replacement.manifest.birthday);
+      }
+      setInstalledMods(await listInstalledPetMods());
+      setSaveText('');
+      setModMessage(t('ui.settings.mod.deleted', { name: target?.manifest.name ?? modId }));
+    } catch (error) {
+      setModMessage(error instanceof Error ? error.message : t('ui.settings.mod.deleteFailed'));
+      playSfx('error');
+    } finally {
+      discardPreparedPetMod();
+      modDeletePendingRef.current = false;
+      setIsDeletingMod(false);
+      setModDeleteConfirmId(null);
+    }
+  };
+
+  const handleRestoreBuiltinMod = async (modId: string) => {
+    try {
+      restoreBuiltinPetMod(modId);
+      setInstalledMods(await listInstalledPetMods());
+      setModMessage('已恢复内置角色，可设为当前伙伴。');
+    } catch (error) {
+      setModMessage(error instanceof Error ? error.message : t('ui.settings.mod.loadFailed'));
+    }
+  };
+
+  const {
+    saveText, setSaveText, isSharingSaveFile, importSaveText, setImportSaveText, hasImportBackup,
+    isCloudUploadConfirmOpen, setCloudUploadConfirmOpen, pendingImportMessage, handleConfirmCloudUpload,
+    handleCloudRestore, prepareImportSaveFromText, handleConfirmImportSave, handleCancelImportSave,
+    handleImportSaveFileChange, handleRestoreImportBackup, handleExportSave, handleDownloadSave,
+    handleCopySave, handleShareSaveFile, handleExportBackup,
+  } = useSaveTransfer({
+    gate, petRef, adoptCommittedPet, activeMod, setActiveMod, setModMessage, setDraftName, setDraftBirthday,
+    modChangePendingRef, modDeletePendingRef, music, musicBlocked, toyIntegration, language,
+  });
+  const modDeleteTarget = installedMods.find((mod) => mod.manifest.id === modDeleteConfirmId);
+
+  const activeYearReview = !activeRewardPopup && !achievementCgPopup && !utilityDialog && !isResetConfirmOpen && !modDeleteConfirmId && !gardenClearConfirm && !pendingImportedSave ? pet.pendingYearReview : undefined;
+
+  const handleCloseYearReview = () => {
+    playAfterUnlock('tap');
+    setPet((current) => dismissYearReview(current));
+  };
+
+  const pomodoroOverlay = showPomodoroPanel ? (
+    <PomodoroOverlay
+      pet={pet}
+      progress={pomodoroProgress}
+      remainingMs={pomodoroRemainingMs}
+      isActionDisabled={isPomodoroActionDisabled}
+      startTitle={pomodoroStartTitle}
+      onToggle={handleTogglePomodoro}
+      onReset={handleResetPomodoro}
+      onSettingChange={handlePomodoroSettingChange}
+    />
+  ) : undefined;
+  if (pet.timePause) return <TimePauseMask pet={pet} portrait={petStatusImageMap.content} onResume={() => {
+    closeUtilityDialog();
+    if (pet.community.fishing.active) setCommunityTab('fishing');
+    setOutpostRequest(pet.adventure.active || pet.adventure.pending ? undefined : currentExpeditionRequest(pet));
+    setCommunityRoute(undefined);
+    setActivePage(pet.adventure.active || pet.adventure.pending ? 'adventure' : pet.community.fishing.active ? 'community' : 'home');
+    resumeTime();
+  }} persistenceError={persistenceError} onRetry={retryPersistence} />;
+  return (
+    <TaskContext.Provider value={tracker}><main className={`app-shell ui-v2-app${activePage === 'home' ? ' app-shell--home-v2' : ''}${activePage === 'adventure' ? ' app-shell--adventure' : ''}${activePage === 'commonDreams' || activePage === 'museum' ? ' app-shell--dreams' : ''}`} onClickCapture={event => {
+      handleUiAudioCapture(event);
+      lastRewardOrigin.current = rewardOrigin(event);
+    }}>
+      {!musicBlocked && utilityDialog !== 'gacha' && <RewardFlights key={`${pet.saveMetadata.id}:${actorId}`} pet={pet} origin={lastRewardOrigin} registry={itemRegistry} showingReward={Boolean(activeRewardPopup)} />}
+      {updateController.showReminder && !editionNoticeVisible && !persistenceError && !utilityDialog && !pendingImportedSave && <div className="client-update-banner" role="status">
+        <button type="button" className="text-button" onClick={() => { setSettingsInitialPage('updates'); setActivePage('settings'); }}>{t('ui.updates.available', { version: updateController.result?.update?.version ?? '' })}</button>
+        <button type="button" className="icon-button" title={t('ui.updates.later')} aria-label={t('ui.updates.later')} onClick={updateController.remindLater}><X size={18} /></button>
+      </div>}
+      {persistenceError && <div role="alert" className="persistence-warning">
+        <p>{t(`ui.backup.${persistenceError}`)}</p>
+        {['saveError', 'nativeSave', 'upgradeBackup'].includes(persistenceError) && <button type="button" className="secondary-button" onClick={retryPersistence}>{t('ui.backup.retry')}</button>}
+        <button type="button" className="secondary-button" onClick={() => { setSettingsInitialPage('save'); setActivePage('settings'); }}>{t('ui.backup.export')}</button>
+        <button type="button" className="secondary-button" onClick={() => window.location.reload()}>{t('ui.backup.reload')}</button>
+      </div>}
+      {editionNoticeVisible && !persistenceError && !activeRewardPopup && !utilityDialog && !pendingImportedSave && !activeYearReview && !achievementCgPopup && !isResetConfirmOpen && !isCloudUploadConfirmOpen && !modDeleteConfirmId && !gardenClearConfirm && !pendingImageSave && !isGoldenAppleUseConfirmOpen && (
+        <EditionNoticeDialog
+          onAcknowledge={() => setEditionNoticeVisible(false)}
+          onBackup={() => { setEditionNoticeVisible(false); setSettingsInitialPage('save'); setActivePage('settings'); }}
+          onOpenAcknowledgements={() => { setEditionNoticeVisible(false); setSettingsInitialPage('acknowledgements'); setActivePage('settings'); }}
+          onOpenUpdates={updateController.supported ? () => { setEditionNoticeVisible(false); setSettingsInitialPage('updates'); setActivePage('settings'); } : undefined} />
+      )}
+      <header className="top-bar v2-top-bar">
+        <button className="v2-brand" onClick={() => setActivePage('home')} aria-label={L('返回小窝', 'Back home')}><span><Flower2 size={27} /></span><div><strong>PocPet</strong><small>A LITTLE LIFE, TOGETHER</small></div></button>
+        <div className="top-actions">
+          <button
+            type="button"
+            className="coin-pill"
+            data-reward-target="coins"
+            onClick={() => handleOpenShop()}
+            aria-label={`${t('ui.top.openShop')}: ${t('ui.shop.wallet', { coins: pet.coins })}`}
+            title={t('ui.shop.wallet', { coins: pet.coins })}
+          >
+            <img src={currencyIcon} alt="" aria-hidden="true" />
+            <strong>{formatCompactNumber(pet.coins)}</strong>
+          </button>
+          <div className="heart-pill" data-reward-target="hearts" aria-label={t('ui.top.heartsAria', { hearts: pet.hearts })} title={t('ui.top.heartsAria', { hearts: pet.hearts })}>
+            <Heart size={20} aria-hidden="true" />
+            <strong>{formatCompactNumber(pet.hearts)}</strong>
+          </div>
+          <button className="home-ticket-pill" data-reward-target="tickets" onClick={handleOpenGacha} aria-label={L(`扭蛋券 ${pet.goldenAppleGacha.tickets} 张`, `${pet.goldenAppleGacha.tickets} gacha tickets`)} title={L(`扭蛋券 ${pet.goldenAppleGacha.tickets} 张`, `${pet.goldenAppleGacha.tickets} gacha tickets`)}><Ticket size={17} />{formatCompactNumber(pet.goldenAppleGacha.tickets)}</button>
+          <button className="top-shop-button top-secondary-action" onClick={() => handleOpenShop()}><ShoppingBag size={18} /><span>{L('商店', 'Shop')}</span></button>
+          <button className="icon-button top-secondary-action" onClick={() => notices.setHistoryOpen(true)} aria-label={L('通知记录', 'Notification history')}><Bell size={20} /></button>
+          <button className="icon-button top-secondary-action" onClick={() => openSettings('appearance')} aria-label={L('外观与环境', 'Appearance & environment')}><Palette size={20} /></button>
+          <button
+            type="button"
+            className="icon-button audio-button top-secondary-action"
+            aria-label={isAudioEnabled ? t('ui.top.audioOn') : t('ui.top.audioOff')}
+            title={isAudioEnabled ? t('ui.top.audioOn') : t('ui.top.audioOff')}
+            aria-pressed={isAudioEnabled}
+            onClick={handleAudioToggle}
+          >
+            {isAudioEnabled ? <Volume2 size={21} aria-hidden="true" /> : <VolumeX size={21} aria-hidden="true" />}
+          </button>
+          <button
+            type="button"
+            className={`icon-button settings-entry${toyIntegration.isCloudReminderDue ? ' settings-entry--notice' : ''}`}
+            aria-label={t('ui.top.openSettings')}
+            title={t('ui.top.settings')}
+            onClick={() => {
+              playAfterUnlock('open');
+              setSettingsInitialPage('main');
+              setDraftName(pet.name);
+              setDraftBirthday(pet.birthday);
+              setActivePage('settings');
+            }}
+          >
+            <Settings size={22} aria-hidden="true" />
+          </button>
+        </div>
+      </header>
+
+      {music.playback.active && activePage !== 'music' && <MusicCompanionBar {...musicControls} onOpen={() => setActivePage('music')} />}
+
+      <Suspense fallback={<p role="status">正在加载…</p>}>
+      {activePage === 'music' ? (
+        <MusicCompanionPage {...musicControls} pet={pet} petStatusImages={petStatusImageMap} petActivityImages={petActivityImageMap} onBack={() => setActivePage('home')} />
+      ) : activePage === 'achievements' ? (
+        <AchievementsPage
+          pet={pet}
+          activeCategory={activeAchievementCategory}
+          itemIconMap={itemIconMap}
+          onBack={handleCloseAchievements}
+          onCategoryChange={setActiveAchievementCategory}
+          onClaimReward={handleClaimAchievementReward}
+          onClaimAllRewards={handleClaimAllAchievementRewards}
+          onOpenCg={handleOpenAchievementCg}
+        />
+      ) : activePage === 'partnerSchedule' ? (
+        <PartnerSchedulePage
+          pet={pet}
+          portrait={petStatusImageMap.content}
+          activityImages={activeMod ? activeMod.petImageUrls : petActivityImageMap}
+          itemIconMap={itemIconMap}
+          neighbors={neighbors}
+          onBack={handleClosePartnerSchedule}
+          onStart={handleStartPartnerSchedule}
+          onCancel={handleConfirmPartnerScheduleCancel}
+          onClaim={handleClaimPartnerSchedule}
+          onRefresh={handleRefreshPartnerSchedule}
+          onQuickWork={() => handleAction('work')}
+          onUpgradeMasteryStat={(key, used) => activities.update(current => upgradeMasteryStat(current, key, used))}
+        />
+      ) : activePage === 'adventure' ? (
+        <AdventurePage onHome={() => setActivePage('home')} onToggleItemFavorite={handleToggleItemFavorite} pet={pet} actorId={actorId} actorName={getSharePetName()} portrait={petStatusImageMap.content} happyPortrait={activityHappyPortrait} installedMods={installedMods} icons={itemIconMap} registry={itemRegistry}
+          communityRoute={communityRoute} onCommunity={handleOpenCommunity} initialOutpost={outpostRequest} onShop={() => handleOpenShop()}
+          update={activities.update} onBack={tracker.trip ? tracker.back : () => setActivePage(outpostRequest && 'museumVisit' in outpostRequest && outpostRequest.museumVisit ? 'museum' : 'home')} onMuseum={tracker.trip ? tracker.back : () => setActivePage('museum')} onUseHomeItem={handleUseItem}
+          onKitchen={() => openKitchenFromLink()}
+          onBuy={(id, quantity) => { if (!persistenceError && !pendingImportedSave && !isImportingSave) handleBuyItem(id, quantity); }} />
+      ) : activePage === 'courtyard' ? (
+        <CommunityCourtyard pet={pet} actorId={actorId} installedMods={installedMods} update={activities.update} onBack={() => setActivePage('home')} registry={itemRegistry} itemIconMap={itemIconMap} />
+      ) : activePage === 'community' ? (
+        <CommunityPage key={taskVisit} taskWater={taskWater} onToggleItemFavorite={handleToggleItemFavorite} pet={pet} actorId={actorId} actorName={getSharePetName()} favoriteFoodIds={getModFavoriteFoodIds(activeMod)} installedMods={installedMods} registry={itemRegistry} itemIconMap={itemIconMap} portrait={petStatusImageMap.content} update={activities.update} onBack={tracker.trip ? tracker.back : () => setActivePage('home')} tab={communityTab} onTabChange={setCommunityTab}
+          place={communityPlace} onPlaceChange={place => { setTaskWater(undefined); if (!place && tracker.trip && communityPlace && communityPlace !== 'board') { tracker.back(); return; } setCommunityPlace(place); if (place !== 'orchard') resetGardenClearConfirm(); }}
+          orchard={<GardenPage embedded pet={pet} itemIconMap={itemIconMap} onBack={handleCloseGarden}
+            onUnlockSlot={handleUnlockGardenSlot} onPlantTree={handlePlantTree} onRecycleSapling={handleRecycleGardenSapling}
+            onWater={handleWaterTree} onFertilize={handleFertilizeTree} onNutrient={handleGardenNutrient}
+            onHarvest={handleHarvestTree} onClear={handleRequestClearGardenSlot} onUpgradeTool={handleUpgradeGardenTool}
+            onOpenShop={() => handleOpenShop('garden')} compensationCoins={gardenCompensationCoins}
+            onClaimCompensation={hasClaimedGardenCompensation ? undefined : handleClaimGardenCompensation} />}
+          onAdventure={() => handleOpenOutpost()}
+          onExplore={purpose => { setOutpostRequest(undefined); setCommunityRoute(purpose); setActivePage('adventure'); }} onShop={() => handleOpenShop()} onOpenOutpost={handleOpenOutpost}
+          onKitchen={openKitchenFromLink} />
+      ) : activePage === 'museum' ? (
+        <MuseumPage key={taskVisit} pet={pet} actorId={actorId} actorName={getSharePetName()} portrait={petActivityImageMap.happy ?? petStatusImageMap.content} mods={installedMods} icons={itemIconMap} update={activities.update}
+          backLabel={museumReturnPage === 'home' ? '返回小窝' : '返回共同梦想'}
+          onBack={() => { playAfterUnlock('close'); setActivePage(museumReturnPage); }} onLegacy={() => setActivePage('commonDreams')}
+
+          onKitchen={openKitchenFromLink}
+          onCookDish={(id, missing) => {
+            const dish = getDish(id);
+            if (!dish) return;
+            openKitchenFromLink(dish.recipe.id);
+            activities.setBanana(dish.banana);
+            activities.setQuantity(Math.max(1, missing));
+            setKitchenResume({ variantKey: dish.recipe.variantKey });
+          }} />
+      ) : activePage === 'commonDreams' ? (
+        <CommonDreamsPage
+          pet={pet}
+          portrait={petActivityImageMap.happy ?? petStatusImageMap.content}
+          projectImages={{
+            study: petActivityImageMap.reading_books ?? petStatusImageMap.content,
+            cooking: petActivityImageMap.work_food ?? petStatusImageMap.content,
+            garden: petActivityImageMap.work_plants ?? petStatusImageMap.content,
+            exercise: petActivityImageMap.workout ?? petStatusImageMap.content,
+          }}
+          itemIconMap={itemIconMap}
+          onBack={handleCloseCommonDreams}
+          onMuseum={() => handleOpenMuseum('commonDreams')}
+          onInvestProject={(category: PartnerScheduleCategory, coins: number) => commitEndgameAction((current) => investDreamProject(current, category, coins))}
+          onCompleteProjectStage={(category: PartnerScheduleCategory) => commitEndgameAction((current) => completeDreamProjectStage(current, category))}
+          onClaimProjectSupplement={(category: PartnerScheduleCategory) => commitEndgameAction((current) => claimDreamProjectSupplySupplement(current, category))}
+          onInvestLegacy={(coins: number) => commitEndgameAction((current) => investClassicLegacy(current, coins))}
+          onCompleteLegacy={() => commitEndgameAction((current) => completeClassicLegacyLevel(current))}
+          onExchangeGoldenApples={(apples: number) => commitEndgameAction((current) => exchangeClassicGoldenApplesForHearts(current, apples))}
+        />
+      ) : activePage === 'festival' && viewedFestival ? (
+        viewedFestival === 'midautumn' ? <FestivalStoryPage {...festivalProps} key={`${festivalRun?.id ?? 'new'}:${festivalReplayId ? 'replay' : 'live'}`} run={festivalRun?.festival === 'midautumn' ? festivalRun : undefined}
+          onStart={() => activities.update((current) => startMidautumnStory(current, actorId, getSharePetName()))}
+          onAction={(action) => { if (!festivalReplayId && festivalRun) activities.update((current) => advanceMidautumnStory(current, festivalRun.year, action)); }}
+        /> : <SeasonalStoryPage {...festivalProps} key={`${festivalRun?.id ?? viewedFestival}:${festivalReplayId ? 'replay' : 'live'}`} festival={viewedFestival} run={festivalRun && festivalRun.festival !== 'midautumn' ? festivalRun : undefined}
+          onOpenReunion={() => handleOpenOutpost({ view: 'tasks', kind: 'spring-reunion' })}
+          onStart={() => activities.update((current) => startSeasonalStory(current, viewedFestival, actorId, getSharePetName()))}
+          onAction={(action) => { if (!festivalReplayId && festivalRun) activities.update((current) => advanceSeasonalStory(current, festivalRun.id, action)); }}
+        />
+      ) : activePage === 'settings' || activePage === 'memories' ? null : (
+        <HomePage
+          actorId={actorId}
+          installedMods={installedMods}
+          update={activities.update}
+          adventure={{ status: 'available', traveling: Boolean(pet.adventure.active), pending: Boolean(pet.adventure.pending) || pet.adventure.commissions.some(task => task.status === 'ready'), onOpen: () => { playAfterUnlock('open'); handleOpenOutpost(); } }}
+          onOpenCommunity={handleOpenCommunity}
+          onOpenCourtyard={() => setActivePage('courtyard')}
+          onOpenMarket={handleOpenMarket}
+          onOpenMuseum={() => handleOpenMuseum('home')}
+          onOpenFishing={handleOpenFishing}
+          hasAchievementNotice={pet.achievements.pendingReviewNotice}
+          onOpenShop={() => handleOpenShop()}
+          onOpenAchievements={handleOpenAchievements}
+          onOpenKitchen={openKitchen}
+          onOpenPlay={openPlay}
+          onOpenMemories={() => setActivePage('memories')}
+          onOpenMusic={() => setActivePage('music')}
+          musicActive={music.playback.active}
+          onOpenFestival={openFestival}
+          onOpenNotices={() => notices.setHistoryOpen(true)}
+          onOpenAppearance={() => openSettings('appearance')}
+          memoryImage={memoryArt ?? activityHappyPortrait}
+          memoryArtUnlocked={Boolean(memoryArt)}
+          pet={pet}
+          neighbors={neighbors}
+          inventoryKindCount={ownedItems.length}
+          isLowEnergy={isLowEnergy}
+          isCriticallyHungry={isCriticallyHungry}
+          canUpgrade={canUpgrade}
+          nextUpgradeCost={nextUpgradeCost}
+          isPomodoroOpen={isPomodoroOpen}
+          pomodoroRemainingMs={pomodoroRemainingMs}
+          pomodoroStartTitle={pomodoroStartTitle}
+          gardenReminder={gardenReminder}
+          pomodoroOverlay={pomodoroOverlay}
+          petStatusImages={petStatusImageMap}
+          petActivityImages={petActivityImageMap}
+          getStatusLabel={getStatusLabel}
+          onInteract={handleInteract}
+          onUpgrade={handleUpgrade}
+          onDailyWish={handleDailyWishButton}
+          onReturnWelcome={handleReturnWelcomeButton}
+          onOpenInventory={handleOpenInventory}
+          onOpenPomodoro={handleOpenPomodoro}
+          onOpenGarden={handleOpenGarden}
+          onOpenBoostCards={handleOpenBoostCards}
+          onOpenPartnerSchedule={handleOpenPartnerSchedule}
+          onOpenGacha={handleOpenGacha}
+          onOpenCommonDreams={handleOpenCommonDreams}
+          onAction={handleAction}
+        />
+      )}
+
+      </Suspense>
+
+      {toyIntegration.isReminderPromptVisible
+        && activePage === 'home'
+        && !utilityDialog
+        && !activeRewardPopup
+        && !achievementToast && (
+        <aside className="cloud-reminder" role="status" aria-label={t('ui.cloudReminder.title')}>
+          <span className="cloud-reminder__icon" aria-hidden="true"><CloudUpload size={22} /></span>
+          <span className="cloud-reminder__copy">
+            <strong>{t('ui.cloudReminder.title')}</strong>
+          </span>
+          <div className="cloud-reminder__actions">
+            <button
+              type="button"
+              className="primary-button"
+              onClick={() => {
+                toyIntegration.dismissReminder();
+                setSettingsInitialPage('save');
+                setDraftName(pet.name);
+                setDraftBirthday(pet.birthday);
+                setActivePage('settings');
+              }}
+            >
+              {t('ui.cloudReminder.backup')}
+            </button>
+            <button type="button" className="text-button" onClick={toyIntegration.snoozeReminder}>
+              {t('ui.cloudReminder.snooze')}
+            </button>
+          </div>
+          <button
+            type="button"
+            className="cloud-reminder__close"
+            aria-label={t('ui.cloudReminder.close')}
+            title={t('ui.cloudReminder.close')}
+            onClick={toyIntegration.dismissReminder}
+          >
+            <X size={18} aria-hidden="true" />
+          </button>
+        </aside>
+      )}
+
+      {availableFloatingReward && !toyIntegration.isReminderPromptVisible && !activeRewardPopup && !persistenceError && !pendingImportedSave && !isImportingSave && (
+        <FloatingRewardBubble reward={availableFloatingReward} onClaim={handleClaimFloatingReward} />
+      )}
+
+      {achievementToast && activePage === 'home' && !utilityDialog && (
+        <button type="button" className="achievement-toast" onClick={handleOpenAchievements}>
+          <span className="achievement-toast__icon" aria-hidden="true"><Trophy size={22} /></span>
+          <span className="achievement-toast__copy">
+            <span>{achievementToast.kind === 'single' ? achievementToastLabels.single : achievementToastLabels.review}</span>
+            <strong>{achievementToast.kind === 'single' ? achievementToast.achievement.title : achievementToastLabels.reviewTitle}</strong>
+          </span>
+        </button>
+      )}
+      {utilityDialog === 'kitchen' && <KitchenModal initialView={kitchenResume} initialRecipeOpen={kitchenRecipeOpen} onToggleRecipeFavorite={handleToggleRecipeFavorite} onOpenOutpost={handleOpenOutpost} pet={pet} actorId={actorId} portrait={petStatusImageMap[pet.isSleeping ? 'sleeping' : 'content']} workingPortrait={activityWorkingPortrait} icons={itemIconMap} registry={itemRegistry} recipeId={activities.recipeId} onRecipe={activities.setRecipeId} banana={activities.banana} onBanana={activities.setBanana} quantity={activities.quantity} onQuantity={activities.setQuantity} update={activities.update} onClose={tracker.trip ? tracker.back : closeUtilityDialog} onShop={view => { setKitchenResume(view); handleOpenShop(view.tab === 'handcraft' ? 'all' : 'ingredients'); }} onFeed={(id) => useItemNow(id, 1)} favoriteFoodIds={getModFavoriteFoodIds(activeMod)} />}
+      {utilityDialog === 'play' && <PlayModal pet={pet} actorId={actorId} portrait={petStatusImageMap[pet.isSleeping ? 'sleeping' : 'content']} happyPortrait={activityHappyPortrait} ballImage={itemIconMap.toy_ball} onClose={() => { activities.update(pauseMiniGame); closeUtilityDialog(); }} onShop={() => handleOpenShop('item')} onQuickPlay={() => handleAction('play')} update={activities.update} onAct={activities.act} />}
+      <Suspense fallback={<p role="status">正在加载…</p>}>
+      {activePage === 'memories' && <MemoryAlbum onReplayFestival={(id) => { setFestivalReplayId(id); setActivePage('festival'); }} onContinueFestival={(id) => { const run = pet.festivalStories.runs[id]; if (run) openFestival(run.festival, true); }} pet={{ ...pet, name: getSharePetName() }} actorId={actorId} portrait={activityHappyPortrait} art={memoryArt} onBack={() => setActivePage('home')} onOpenArt={() => { if (memoryAchievement) handleOpenAchievementCg(memoryAchievement); }} onSave={(imageUrl) => requestImageSave({ kind: 'album', fileName: createShareImageFileName(`${getSharePetName()}-memories`).replace(/\.jpg$/, '.png'), imageUrl })} onError={(message) => notices.notify(message, 'error')} />}
+      </Suspense>
+      <NoticeCenter controller={notices} recentEvent={pet.recentEvent} />
+      {isInventoryOpen && (
+        <InventoryModal
+          onToggleItemFavorite={handleToggleItemFavorite}
+          items={ownedItems}
+          pet={pet}
+          actorId={actorId}
+          favoriteFoodIds={getModFavoriteFoodIds(activeMod)}
+          itemIconMap={itemIconMap}
+          browse={inventoryController.browse}
+          isPetBusy={Boolean(pet.partnerSchedule.active || pet.adventure.active || pet.community.fishing.active)}
+          onBrowseChange={inventoryController.setBrowse}
+          onClose={handleCloseInventory}
+          onOpenShop={() => handleOpenShop()}
+          onOpenGarden={handleOpenGarden}
+          onOpenCommunity={() => { handleCloseInventory(); handleOpenCommunity(); }}
+          onOpenTravelCrafts={() => { handleCloseInventory(); handleOpenCommunity(); setCommunityPlace('decorations'); }}
+          onOpenKitchen={openKitchen}
+          onUseItem={handleUseItem}
+        />
+      )}
+      {isGachaOpen && (
+        <GoldenAppleGachaModal
+          pet={pet}
+          itemIconMap={itemIconMap}
+          onClose={handleCloseGacha}
+          onDraw={handleGachaDraw}
+          onHeartDraw={handleHeartGachaDraw}
+          onGoldenDraw={handleGoldenOnlyGachaDraw}
+          onExchangeSpecialTickets={handleExchangeSpecialGachaTickets}
+          onClaimStarterGift={handleClaimGachaStarterGift}
+          isSavingResults={shareBusy !== null}
+          saveFeedback={gachaCardSaveFeedback}
+          onSaveResults={handleSaveGachaCard}
+          onClearSaveFeedback={() => setGachaCardSaveFeedback('')}
+          onPlaySfx={playAfterUnlock}
+        />
+      )}
+      {activeRewardPopup && <RewardDialog activeRewardPopup={activeRewardPopup} itemRegistry={itemRegistry}
+        itemIconMap={itemIconMap} closeActiveReward={closeActiveReward} />}
+
+      {achievementCgPopup && (
+          <DialogShell className="achievement-cg-modal" labelId="achievement-cg-title" onClose={handleCloseAchievementCg} closeOnEscape={false}>
+            <img className="achievement-cg-modal__image" src={achievementCgPopup.image} alt={achievementCgPopup.title} />
+            <div className="achievement-cg-modal__copy">
+              <span>{t('ui.achievements.cg.kicker')}</span>
+              <h2 id="achievement-cg-title">{achievementCgPopup.title}</h2>
+              <p>{achievementCgPopup.description}</p>
+            </div>
+            <div className="achievement-cg-modal__actions">
+              <button type="button" className="primary-button" disabled={shareBusy !== null} onClick={handleSaveAchievementCg}>
+                {t('ui.achievements.cg.save')}
+              </button>
+              <button type="button" className="text-button" onClick={handleCloseAchievementCg}>
+                {t('ui.achievements.cg.close')}
+              </button>
+            </div>
+          </DialogShell>
+      )}
+
+      {activeYearReview && (
+        <YearReviewModal
+          review={activeYearReview}
+          isSaving={shareBusy !== null}
+          saveFeedback={yearCardSaveFeedback}
+          onSave={() => handleSaveYearReviewCard(activeYearReview)}
+          onClose={handleCloseYearReview}
+        />
+      )}
+
+      {isShopOpen && (
+        <ShopModal
+          onToggleItemFavorite={handleToggleItemFavorite}
+          pet={pet}
+          items={displayShopItems}
+          browse={inventoryController.browse}
+          itemIconMap={itemIconMap}
+          onClose={handleCloseShop}
+          onBrowseChange={inventoryController.setBrowse}
+          onOpenInventory={handleOpenInventory}
+          onBuyItem={handleBuyItem}
+          onExchangeHeart={handleExchangeHeart}
+          isHeartExchangeCoolingDown={isHeartExchangeCoolingDown}
+        />
+      )}
+      {isBoostCardOpen && (
+        <BoostCardModal
+          pet={pet}
+          onClose={handleCloseBoostCards}
+          onBuyCard={handleBuyBoostCard}
+          onClaimDailyReward={handleClaimBoostCardReward}
+        />
+      )}
+      {isSettingsOpen && (
+        <SettingsModal
+          notificationController={notificationController}
+          pet={pet}
+          portrait={activityHappyPortrait}
+          appearance={appearanceController.appearance}
+          onAppearanceChange={appearanceController.setAppearance}
+          isAudioEnabled={isAudioEnabled}
+          onAudioToggle={handleAudioToggle}
+          onPauseTime={() => setTimePauseDialogOpen(true)}
+          pauseTimeDisabled={Boolean(persistenceError || pendingImportedSave || isImportingSave || timePauseBusy || toyIntegration.cloudBusy)}
+          onShareSaveFile={handleShareSaveFile}
+          isSharingSaveFile={isSharingSaveFile}
+          updateController={updateController}
+          backupController={backupController}
+          onRestoreBackup={prepareImportSaveFromText}
+          onExportBackup={(snapshot) => void handleExportBackup(snapshot)}
+          onCopySave={() => void handleCopySave()}
+          initialPage={settingsInitialPage}
+          onPageChange={setSettingsInitialPage}
+          activeMod={activeMod}
+          installedMods={installedMods}
+          modMessage={modMessage}
+          draftName={draftName}
+          draftBirthday={draftBirthday}
+          metDate={pet.metDate}
+          language={language}
+          saveText={saveText}
+          importSaveText={importSaveText}
+          hasImportBackup={hasImportBackup}
+          hasOpenedHelp={pet.hasOpenedHelp}
+          hasClaimedAuthorFollowGift={toyIntegration.hasClaimedAuthorFollowGift}
+          hasClaimedAcknowledgementsGift={hasClaimedAcknowledgementsGift}
+          cloudAvailability={toyIntegration.cloudAvailability}
+          cloudManifest={toyIntegration.cloudManifest}
+          cloudUsedFallback={toyIntegration.cloudUsedFallback}
+          cloudBusy={toyIntegration.cloudBusy}
+          cloudReminderEnabled={toyIntegration.preferences.enabled}
+          cloudReminderDue={toyIntegration.isCloudReminderDue}
+          hasLatestYearReview={Boolean(pet.latestYearReview)}
+          shareBusy={shareBusy === 'profile' || shareBusy === 'year' ? shareBusy : null}
+          shareDetails={toyIntegration.shareDetails}
+          authorSummary={toyIntegration.authorSummary}
+          authorVideo={toyIntegration.authorVideo}
+          isAuthorLoading={toyIntegration.isAuthorLoading}
+          onDraftNameChange={setDraftName}
+          onDraftBirthdayChange={setDraftBirthday}
+          onLanguageChange={handleLanguageChange}
+          onImportSaveTextChange={setImportSaveText}
+          onOpenHelp={handleOpenHelp}
+          onOpenAuthorSpace={() => {
+            setModMessage('');
+            void toyIntegration.openAuthorSpace();
+          }}
+          onOpenIntroVideo={() => void toyIntegration.openIntroVideo()}
+          onClaimAcknowledgementsGift={handleClaimAcknowledgementsGift}
+          onClose={() => {
+            playAfterUnlock('close');
+            setActivePage('home');
+          }}
+          onSaveProfile={handleSaveProfile}
+          onReset={handleReset}
+          onRestoreDefaultMods={() => void handleRestoreDefaultMods()}
+          onActivateMod={(modId) => void handleActivateMod(modId)}
+          onDeleteMod={setModDeleteConfirmId}
+          onRestoreBuiltinMod={(modId) => void handleRestoreBuiltinMod(modId)}
+          onExportSave={handleExportSave}
+          onDownloadSave={handleDownloadSave}
+          onImportPastedSave={() => prepareImportSaveFromText(importSaveText)}
+          onRestoreImportBackup={handleRestoreImportBackup}
+          onCloudUpload={() => setCloudUploadConfirmOpen(true)}
+          onCloudRestore={() => void handleCloudRestore()}
+          onCloudReminderEnabledChange={toyIntegration.setReminderEnabled}
+          onSaveProfileCard={handleSaveProfileCard}
+          onSaveYearReviewCard={handleSaveYearReviewCard}
+          onShareApp={toyIntegration.shareApp}
+          onCopyShareLink={() => void toyIntegration.copyShareLink()}
+          onModFileChange={handleModFileChange}
+          onImportSaveFileChange={handleImportSaveFileChange}
+        />
+      )}
+      {isResetConfirmOpen && (
+        <ConfirmDialog
+          title={t('ui.settings.resetDialog.title')}
+          message={t('ui.settings.resetDialog.message')}
+          cancelLabel={t('ui.settings.resetDialog.cancel')}
+          confirmLabel={t('ui.settings.resetDialog.confirm')}
+          onCancel={handleCancelReset}
+          onConfirm={handleConfirmReset}
+        />
+      )}
+      {isTimePauseDialogOpen && <TimePauseDialog freezeTime={freezeTime} identity={getStoredSaveIdentity() ?? activeMod?.manifest}
+        uploadCloud={features.cloudSave && toyIntegration.cloudAvailability === 'available' && !toyIntegration.cloudBusy ? toyIntegration.upload : undefined}
+        onClose={() => setTimePauseDialogOpen(false)} />}
+      {isCloudUploadConfirmOpen && (
+        <ConfirmDialog
+          title={t('ui.settings.cloud.confirmTitle')}
+          message={t(toyIntegration.cloudManifest
+            ? 'ui.settings.cloud.confirmOverwrite'
+            : 'ui.settings.cloud.confirmUpload')}
+          cancelLabel={t('ui.settings.cloud.confirmCancel')}
+          confirmLabel={t('ui.settings.cloud.confirmSubmit')}
+          confirmTone="primary"
+          disabled={toyIntegration.cloudBusy !== null}
+          onCancel={() => setCloudUploadConfirmOpen(false)}
+          onConfirm={() => void handleConfirmCloudUpload()}
+        />
+      )}
+      {pendingImportedSave && (
+        <ConfirmDialog
+          title={t('ui.settings.save.previewTitle')}
+          message={pendingImportMessage}
+          cancelLabel={t('ui.settings.save.previewCancel')}
+          confirmLabel={t('ui.settings.save.previewConfirm')}
+          confirmTone="primary"
+          disabled={isImportingSave}
+          onCancel={handleCancelImportSave}
+          onConfirm={() => void handleConfirmImportSave()}
+        />
+      )}
+      {modDeleteConfirmId && (
+        <ConfirmDialog
+          title={t('ui.settings.mod.deleteDialog.title')}
+          message={isBuiltinPetModId(modDeleteConfirmId)
+            ? `从本机角色列表移除 ${modDeleteTarget?.manifest.name ?? modDeleteConfirmId}，之后可以恢复。已有存档和背包保留；删除当前角色时会切换到仍在列表中的伙伴。`
+            : `删除 ${modDeleteTarget?.manifest.name ?? modDeleteConfirmId} 及其本机 Mod 资源，重新导入后可再次使用。已有存档和背包保留；删除当前角色时会切换到仍在列表中的伙伴。`}
+          cancelLabel={t('ui.settings.mod.deleteDialog.cancel')}
+          confirmLabel={t('ui.settings.mod.deleteDialog.confirm')}
+          disabled={isDeletingMod}
+          onCancel={() => { if (!modDeletePendingRef.current) setModDeleteConfirmId(null); }}
+          onConfirm={() => void handleConfirmDeleteMod()}
+        />
+      )}
+      {isGoldenAppleUseConfirmOpen && (
+        <ConfirmDialog
+          title={t('ui.gacha.appleUseConfirm.title')}
+          message={t('ui.gacha.appleUseConfirm.message')}
+          cancelLabel={t('ui.gacha.appleUseConfirm.cancel')}
+          confirmLabel={t('ui.gacha.appleUseConfirm.confirm')}
+          onCancel={() => setGoldenAppleUseConfirmOpen(false)}
+          onConfirm={handleSuppressGoldenAppleUseConfirm}
+        />
+      )}
+      {gardenClearConfirm && (
+        <ConfirmDialog
+          title={t(`ui.garden.confirm.${gardenClearConfirm.kind}Title`)}
+          message={t(`ui.garden.confirm.${gardenClearConfirm.kind}Message`, {
+            tree: t(`ui.garden.trees.${gardenClearConfirm.treeId}.name`),
+            slot: gardenClearConfirm.slotIndex + 1,
+            coins: gardenClearConfirm.coins,
+          })}
+          cancelLabel={t('ui.garden.confirm.cancel')}
+          confirmLabel={t(`ui.garden.confirm.${gardenClearConfirm.kind}Confirm`)}
+          onCancel={handleCancelGardenClear}
+          onConfirm={handleConfirmGardenClear}
+        />
+      )}
+      {pendingImageSave && (
+        <ConfirmDialog
+          title={t('ui.share.saveConfirm.title')}
+          message={t('ui.share.saveConfirm.message')}
+          cancelLabel={t('ui.share.saveConfirm.cancel')}
+          confirmLabel={t('ui.share.saveConfirm.confirm')}
+          confirmTone="primary"
+          disabled={shareBusy !== null}
+          onCancel={handleCancelImageSave}
+          onConfirm={handleConfirmImageSave}
+        />
+      )}
+    </main></TaskContext.Provider>
+  );
+};

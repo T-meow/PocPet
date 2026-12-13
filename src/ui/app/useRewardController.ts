@@ -1,4 +1,4 @@
-import { useState, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
+import { useState, type MutableRefObject } from 'react';
 import {
   claimAvailableDateRewards,
   clampCoins,
@@ -24,13 +24,14 @@ export const getAvailableFloatingReward = (pet: PetState) =>
 
 interface RewardControllerOptions {
   pet: PetState;
-  setPet: Dispatch<SetStateAction<PetState>>;
+  petRef: MutableRefObject<PetState>;
+  saveAction: (next: PetState, mode: 'event') => PetState | undefined;
   commitPet: (next: PetState) => PetState;
   hasLoadedModRef: MutableRefObject<boolean>;
   playAfterUnlock: (id: 'coin' | 'notification') => void;
 }
 
-export const useRewardController = ({ pet, setPet, commitPet, hasLoadedModRef, playAfterUnlock }: RewardControllerOptions) => {
+export const useRewardController = ({ pet, petRef, saveAction, commitPet, hasLoadedModRef, playAfterUnlock }: RewardControllerOptions) => {
   const [queue, setQueue] = useState<RewardPopupData[]>([]);
 
   const enqueueReward = (reward: RewardPopupData) => {
@@ -39,55 +40,46 @@ export const useRewardController = ({ pet, setPet, commitPet, hasLoadedModRef, p
 
   const claimDateRewards = () => {
     if (!hasLoadedModRef.current) return;
-    setPet((current) => {
-      const result = claimAvailableDateRewards(current);
-      if (result.rewards.length > 0) {
-        setQueue((currentQueue) => [
-          ...currentQueue,
-          ...result.rewards.filter((reward) => !currentQueue.some((queued) => queued.id === reward.id)),
-        ]);
-        playSfx('notification');
-      }
-      return commitPet(result.pet);
-    });
+    const current = petRef.current;
+    const result = claimAvailableDateRewards(current);
+    if (result.pet === current || !saveAction(commitPet(result.pet), 'event')) return;
+    if (result.rewards.length) {
+      result.rewards.forEach(enqueueReward);
+      playSfx('notification');
+    }
   };
 
   const claimFloatingReward = (reward: FloatingRewardConfig) => {
     if (!hasLoadedModRef.current || reward.id !== communityWorkGiftRewardId) return;
+    const current = petRef.current;
+    const result = claimCommunityWorkGift(current);
+    if (!result.claimed || !saveAction(commitPet(result.pet), 'event')) return;
+    const tickets = result.pet.goldenAppleGacha.tickets - current.goldenAppleGacha.tickets;
     playAfterUnlock('coin');
-    setPet((current) => {
-      const result = claimCommunityWorkGift(current);
-      if (result.claimed) enqueueReward({
-        id: communityWorkGiftRewardId,
-        title: t('ui.rewards.communityWorkGiftTitle'),
-        message: t('ui.rewards.communityWorkGiftMessage', { count: communityWorkGiftTickets }),
-        gachaTickets: communityWorkGiftTickets,
-        items: [],
-      });
-      return commitPet(result.pet);
+    enqueueReward({
+      id: communityWorkGiftRewardId,
+      title: t('ui.rewards.communityWorkGiftTitle'),
+      message: t('ui.rewards.communityWorkGiftMessage', { count: tickets }),
+      gachaTickets: tickets, items: [],
     });
   };
 
   const claimAcknowledgementsReward = () => {
     if (!hasLoadedModRef.current) return;
-    playAfterUnlock('coin');
-    setPet((current) => {
-      const next = claimAcknowledgementsGift(current);
-      return next === current ? current : commitPet(next);
-    });
+    const current = petRef.current;
+    const next = claimAcknowledgementsGift(current);
+    if (next !== current && saveAction(commitPet(next), 'event')) playAfterUnlock('coin');
   };
 
   const claimGardenCompensation = () => {
-    playAfterUnlock('coin');
-    setPet((current) => {
-      if (current.claimedRewardIds.includes(gardenCompensationRewardId)) return current;
-      return recordEarnedCoins({
-        ...current,
-        coins: clampCoins(current.coins + gardenCompensationCoins),
-        claimedRewardIds: [...current.claimedRewardIds, gardenCompensationRewardId],
-        recentEvent: t('pet.reward.gardenCompensation', { coins: gardenCompensationCoins }),
-      }, gardenCompensationCoins);
-    });
+    const current = petRef.current;
+    if (current.claimedRewardIds.includes(gardenCompensationRewardId)) return;
+    const next = recordEarnedCoins({
+      ...current, coins: clampCoins(current.coins + gardenCompensationCoins),
+      claimedRewardIds: [...current.claimedRewardIds, gardenCompensationRewardId],
+      recentEvent: t('pet.reward.gardenCompensation', { coins: gardenCompensationCoins }),
+    }, gardenCompensationCoins);
+    if (saveAction(commitPet(next), 'event')) playAfterUnlock('coin');
   };
 
   return {

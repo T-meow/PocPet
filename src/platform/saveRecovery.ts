@@ -36,13 +36,26 @@ export const readRecoveryCandidate = (candidate: SaveRecoveryCandidate, fallback
   const decoded = decodeSaveSnapshot(candidate.text, fallbackName);
   return { ...decoded, pet: loaded.pet, activeMod: candidate.activeMod ?? decoded.activeMod };
 };
-export const collectRecoveryCandidates = async (fallbackName?: string) => {
+// Some supported WebViews have Promises but no Promise.allSettled.
+const settle = <T>(operation: Promise<T>) => operation.then(
+  value => ({ status: 'fulfilled' as const, value }),
+  (reason: unknown) => ({ status: 'rejected' as const, reason }),
+);
+
+export const collectRecoveryCandidates = async (fallbackName?: string, primary?: string) => {
   const candidates: SaveRecoveryCandidate[] = [];
   const warnings: string[] = [];
   let unsupported = false;
+  const current = primary ? decodeSaveSnapshot(primary) : undefined;
+  const time = (s: PocPetImportedSave) => s.exportedAt ? Date.parse(s.exportedAt) : s.pet.lastUpdatedAt;
   const add = (id: string, text: string, format: 'stored' | 'file', timestamp?: number, activeMod?: PocPetSaveModSummary) => {
     if (candidates.some((candidate) => candidate.text === text)) return;
     try {
+      const snapshot = decodeSaveSnapshot(text, fallbackName);
+      // A healthy primary only needs rollback detection. Check format first,
+      // but don't replay months of offline simulation for an older backup.
+      if (current && (snapshot.pet.saveMetadata.id !== current.pet.saveMetadata.id ||
+        time(snapshot) <= time(current) || snapshot.pet.lastUpdatedAt < current.pet.lastUpdatedAt)) return;
       const imported = format === 'file' ? parseSaveFileText(text, Date.now(), fallbackName) : undefined;
       const loaded = format === 'stored' ? loadStoredPetJson(text, Date.now(), undefined, activeMod?.defaultPetName) : undefined;
       const pet = imported?.pet ?? (loaded?.status === 'ok' ? loaded.pet : undefined);
@@ -51,7 +64,6 @@ export const collectRecoveryCandidates = async (fallbackName?: string) => {
         warnings.push(`Invalid recovery point: ${id}`);
         return;
       }
-      const snapshot = imported ?? decodeSaveSnapshot(text);
       const savedAt = timestamp ?? (snapshot.exportedAt ? Date.parse(snapshot.exportedAt) : snapshot.pet.lastUpdatedAt);
       candidates.push({ id, text, format, savedAt, petName: pet.name, level: pet.level, activeMod: activeMod ?? snapshot.activeMod });
     } catch (error) {
@@ -61,7 +73,7 @@ export const collectRecoveryCandidates = async (fallbackName?: string) => {
   };
   for (const copy of getStoredRecoveryCopies()) add(copy.key, copy.raw, 'stored', undefined, copy.activeMod);
   try { const text = getImportBackup(); if (text) add('pre-import', text, 'file'); } catch { /* Continue with independent stores. */ }
-  const results = await Promise.allSettled([readBackupSnapshots(), readExternalBackup(), readNativeSaves()]);
+  const results = await Promise.all([settle(readBackupSnapshots()), settle(readExternalBackup()), settle(readNativeSaves())] as const);
   const [snapshots, external, recent] = results;
   if (snapshots.status === 'fulfilled') for (const snapshot of snapshots.value.snapshots) add(`daily-${snapshot.dateKey}`, snapshot.text, 'file', snapshot.savedAt);
   if (external.status === 'fulfilled' && external.value) add('file', external.value, 'file');

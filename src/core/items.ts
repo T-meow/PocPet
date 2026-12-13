@@ -376,21 +376,23 @@ export const shopCategories: readonly { id: ShopCategory; label: string }[] = [
   { id: 'garden', label: t('pet.shop.categories.garden') },
 ];
 
-export const allItemIds = new Set<string>(inventoryItems.map((item) => item.id));
+const shopById = new Map<string, ShopItem>(shopItems.map(item => [item.id, item]));
+const inventoryById = new Map<string, ShopItem>(inventoryItems.map(item => [item.id, item]));
+export const allItemIds = new Set(inventoryById.keys());
 
 export const builtinItemIds = Array.from(allItemIds);
 
 export const isBuiltinItemId = (id: string): id is BuiltinItemId => allItemIds.has(id);
 
-export const getShopItem = (id: ItemId) => (isBuiltinItemId(id) ? shopItems.find((item) => item.id === id) : undefined);
+export const getShopItem = (id: ItemId) => shopById.get(id);
 
-export const getInventoryItem = (id: ItemId) => (isBuiltinItemId(id) ? inventoryItems.find((item) => item.id === id) : undefined);
+export const getInventoryItem = (id: ItemId) => inventoryById.get(id);
 
 const toItemDefinition = (item: ShopItem, imageUrl?: string): ItemDefinition => ({
   ...item,
   imageUrl,
   source: 'builtin',
-  shop: shopItems.some((shopItem) => shopItem.id === item.id),
+  shop: shopById.has(item.id),
   tags: item.tags ?? [],
   usable: item.usable ?? true,
 });
@@ -460,19 +462,16 @@ export const createUnknownItemDefinition = (id: string): InventoryItemDefinition
 });
 
 export const getInventoryDefinitions = (registry: ItemRegistry, inventory: Inventory): readonly InventoryItemDefinition[] => {
-  const knownItems = inventoryItems
-    .map((item) => registry.get(item.id))
-    .filter((item): item is ItemDefinition => Boolean(item) && item !== undefined && (inventory[item.id] ?? 0) > 0);
-  const knownIds = new Set(knownItems.map((item) => item.id));
-  const modAndUnknownItems = Object.entries(inventory)
-    .filter(([id, amount]) => amount > 0 && !knownIds.has(id as ItemId) && !isBuiltinItemId(id))
-    .map(([id]) => registry.get(id) ?? createUnknownItemDefinition(id));
-
-  return [...knownItems, ...modAndUnknownItems].filter(item => !item.tags.includes('hidden')).map((item) => ({
-    ...item,
-    displayName: item.name,
-    displaySummary: item.summary,
-  }));
+  const result: InventoryItemDefinition[] = [];
+  const add = (item?: ItemDefinition) => {
+    if (item && !item.tags.includes('hidden')) result.push({ ...item, displayName: item.name, displaySummary: item.summary });
+  };
+  // Keep catalog order, followed by Mod and unknown items in inventory order.
+  for (const { id } of inventoryItems) if (inventory[id] > 0) add(registry.get(id));
+  for (const id of Object.keys(inventory)) {
+    if (inventory[id] > 0 && !isBuiltinItemId(id)) add(registry.get(id) ?? createUnknownItemDefinition(id));
+  }
+  return result;
 };
 
 export const getShopDefinitions = (registry: ItemRegistry): readonly InventoryItemDefinition[] =>

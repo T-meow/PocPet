@@ -18,7 +18,11 @@ export const migrationLedgerStorageKey = 'pocpet.save-v2.migrations';
 const storageFeedback: string[] = [];
 export const takeStorageFeedback = () => storageFeedback.splice(0);
 export const upgradeStorageKey = `pocpet.pet.v1.pre-upgrade.${appBuild.version}`;
+const upgradePattern = /^pocpet\.pet\.v1\.pre-upgrade\.\d+\.\d+\.\d+$/;
+const upgradeLimit = 3;
 let expectedRaw: string | null | undefined;
+// Load also records corrupt bytes for recovery. Only reuse a successful read or write.
+let knownPrimary = false;
 let persistedIdentity: PocPetSaveModSummary | undefined;
 let lastRollingBackupAt = 0;
 let upgradeBackupBlocked = false;
@@ -57,12 +61,14 @@ export const loadPet = (now = Date.now(), eventContext?: NeighborEventContext, f
   upgradeBackupBlocked = false;
   unsupportedSaveBlocked = false;
   migrationRecordWarningShown = false;
+  knownPrimary = false;
   try {
     const raw = window.localStorage.getItem(storageKey);
     expectedRaw = raw;
     persistedIdentity = getStoredSaveIdentity();
     const result = loadStoredPetJson(raw, now, eventContext, fallbackName ?? persistedIdentity?.defaultPetName);
     if (result.status === 'ok') {
+      knownPrimary = true;
       try {
         const identity = getStoredSaveIdentity();
         // Capture legacy identity before a later import or role change alters the library.
@@ -72,12 +78,16 @@ export const loadPet = (now = Date.now(), eventContext?: NeighborEventContext, f
             if (copy && window.localStorage.getItem(`${key}.identity`) === null) writeRecoveryCopy(key, copy, identity);
           }
         }
-        if (window.localStorage.getItem(upgradeStorageKey) === null) writeRecoveryCopy(upgradeStorageKey, raw!, identity);
+        if (window.localStorage.getItem(upgradeStorageKey) === null) {
+          pruneUpgradeCopies(raw!, now);
+          writeRecoveryCopy(upgradeStorageKey, raw!, identity);
+          pruneUpgradeCopies(raw!, now);
+        }
         if (window.localStorage.getItem(identityStorageKey) === null) setStoredSaveIdentity(identity);
       } catch {
         // The primary is valid: allow viewing/export, but never overwrite its unpreserved bytes.
         upgradeBackupBlocked = true;
-        return { ...result, raw: raw!, persistenceError: 'upgradeBackup' };
+        return { ...result, raw: raw!, pet: applyLocalPetPreferences(result.pet), persistenceError: 'upgradeBackup' };
       }
       const restored = applyLocalPetPreferences(result.pet);
       if (!deferWrite && restored.saveMetadata.compensation === 'pending') {
@@ -167,8 +177,8 @@ const readMigrationRecord = (raw: string | null, saveId: string): { ledger: Reco
 
 const persistCurrentPet = (pet: PetState, identity?: PocPetSaveModSummary, now = Date.now()): PetState => {
   const previousRaw = window.localStorage.getItem(storageKey);
-  const previousLedger = window.localStorage.getItem(migrationLedgerStorageKey);
   const needsMigrationRecord = pet.saveMetadata.origin === 'legacy' && pet.saveMetadata.compensation !== 'ineligible';
+  const previousLedger = needsMigrationRecord ? window.localStorage.getItem(migrationLedgerStorageKey) : null;
   const record = needsMigrationRecord ? readMigrationRecord(previousLedger, pet.saveMetadata.id) : undefined;
   const migrationRecordInvalid = needsMigrationRecord && !record;
   // Unknown delivery history must not grant another gift or block ordinary progress.
@@ -181,10 +191,14 @@ const persistCurrentPet = (pet: PetState, identity?: PocPetSaveModSummary, now =
     window.localStorage.setItem(storageKey, raw);
     if (nextLedger !== previousLedger && nextLedger !== null) window.localStorage.setItem(migrationLedgerStorageKey, nextLedger);
   } catch (error) {
-    try { restoreStorageValue(storageKey, previousRaw); restoreStorageValue(migrationLedgerStorageKey, previousLedger); } catch { /* Retain recovery copies and the original error. */ }
+    try {
+      restoreStorageValue(storageKey, previousRaw);
+      if (needsMigrationRecord) restoreStorageValue(migrationLedgerStorageKey, previousLedger);
+    } catch { /* Retain recovery copies and the original error. */ }
     throw error;
   }
   expectedRaw = raw;
+  knownPrimary = true;
   persistedIdentity = identity;
   persistPetPreferences(next);
   persistLocalPetHistory(next);
@@ -205,7 +219,7 @@ const recoveryStorageKeys = () => {
   try {
     for (let index = 0; index < window.localStorage.length; index++) {
       const key = window.localStorage.key(index);
-      if (key && (/^pocpet\.pet\.v1\.pre-upgrade\.\d+\.\d+\.\d+$/.test(key) || (key.startsWith(formatBackupStoragePrefix) && !key.endsWith('.identity')))) keys.add(key);
+      if (key && (upgradePattern.test(key) || (key.startsWith(formatBackupStoragePrefix) && !key.endsWith('.identity')))) keys.add(key);
     }
   } catch { /* Known keys and independent backup stores can still be checked. */ }
   return [...keys];
@@ -214,16 +228,51 @@ export const getStoredRecoveryCopies = () => recoveryStorageKeys()
   .flatMap((key) => {
     try { const raw = window.localStorage.getItem(key); return raw ? [{ key, raw, activeMod: readRecoveryIdentity(key, raw) }] : []; } catch { return []; }
   });
+
+// Never rotate another playthrough, a future recovery point, or unreadable
+// bytes. The latest three *restorable* copies must exist before any removal.
+const pruneUpgradeCopies = (primary: string, now: number) => {
+  const keys = recoveryStorageKeys().filter(key => upgradePattern.test(key));
+  if (keys.length <= upgradeLimit) return;
+  const snapshot = decodeSaveSnapshot(primary);
+  const stamp = (value: typeof snapshot) => value.exportedAt ? Date.parse(value.exportedAt) : value.pet.lastUpdatedAt;
+  const copies = keys.flatMap(key => {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return [];
+    try {
+      const copy = decodeSaveSnapshot(raw);
+      if (copy.pet.saveMetadata.id !== snapshot.pet.saveMetadata.id || !(stamp(copy) <= stamp(snapshot))
+        || copy.pet.lastUpdatedAt > snapshot.pet.lastUpdatedAt || loadStoredPetJson(raw, now).status !== 'ok') return [];
+      return [{ key, raw, time: stamp(copy) }];
+    } catch { return []; }
+  }).sort((a, b) => Number(b.key === upgradeStorageKey) - Number(a.key === upgradeStorageKey) || b.time - a.time);
+  for (const { key, raw } of copies.slice(upgradeLimit)) {
+    if (window.localStorage.getItem(storageKey) !== primary || window.localStorage.getItem(key) !== raw) return;
+    window.localStorage.removeItem(key);
+    window.localStorage.removeItem(key + '.identity');
+  }
+};
+
+export const retryUpgradeBackup = () => {
+  if (!upgradeBackupBlocked || !expectedRaw || window.localStorage.getItem(storageKey) !== expectedRaw) return false;
+  const raw = expectedRaw;
+  const identity = getStoredSaveIdentity();
+  if (window.localStorage.getItem(upgradeStorageKey) === null) writeRecoveryCopy(upgradeStorageKey, raw, identity);
+  if (window.localStorage.getItem(identityStorageKey) === null) window.localStorage.setItem(identityStorageKey, JSON.stringify(identity ?? null));
+  if (window.localStorage.getItem(storageKey) !== raw) return false;
+  upgradeBackupBlocked = false;
+  return true;
+};
 export const assertStorageUnchanged = () => {
   if (unsupportedSaveBlocked) throw new UnsupportedSaveVersionError(t('ui.settings.save.newerVersion'));
   if (upgradeBackupBlocked) throw new Error('upgrade-backup-blocked');
   const raw = window.localStorage.getItem(storageKey);
   if (expectedRaw !== undefined && raw !== expectedRaw) throw new Error('storage-conflict');
+  return raw;
 };
 
 export const backupCurrentPet = () => {
-  assertStorageUnchanged();
-  const raw = window.localStorage.getItem(storageKey);
+  const raw = assertStorageUnchanged();
   if (raw === null || !isValidStoredPetRaw(raw)) return false;
   // Role selection may change before React writes the corresponding next pet state.
   writeRecoveryCopy(backupStorageKey, raw, expectedRaw === undefined ? getStoredSaveIdentity() : persistedIdentity);
@@ -244,9 +293,8 @@ const mirrorCurrentPet = (immediate = true) => {
 };
 
 export const savePet = (pet: PetState, immediateNative = true) => {
-  assertStorageUnchanged();
-  const previous = window.localStorage.getItem(storageKey);
-  if (previous) decodeSaveSnapshot(previous);
+  const previous = assertStorageUnchanged();
+  if (previous !== null && !knownPrimary) decodeSaveSnapshot(previous);
   try {
     if (Date.now() - lastRollingBackupAt >= 5 * 60_000 && backupCurrentPet()) lastRollingBackupAt = Date.now();
   } catch {
@@ -277,8 +325,7 @@ export const savePetForMod = (pet: PetState, identity: PocPetSaveModSummary) => 
 };
 
 export const replacePetFromImport = (pet: PetState, importBackupText: string, identity?: PocPetSaveModSummary | null, sourceText?: string, now = Date.now()) => {
-  assertStorageUnchanged();
-  const previousPrimary = window.localStorage.getItem(storageKey);
+  const previousPrimary = assertStorageUnchanged();
   const previousBackup = window.localStorage.getItem(backupStorageKey);
   const previousBackupIdentity = window.localStorage.getItem(`${backupStorageKey}.identity`);
   const previousImportBackup = window.localStorage.getItem(importBackupStorageKey);
@@ -331,6 +378,7 @@ export const clearPet = () => {
   cancelPendingNativeSave();
   storageGeneration++;
   expectedRaw = null;
+  knownPrimary = false;
   persistedIdentity = undefined;
   window.localStorage.removeItem(backupStorageKey);
   window.localStorage.removeItem(`${backupStorageKey}.identity`);

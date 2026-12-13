@@ -1,5 +1,7 @@
+import { TaskStrip } from './tasks/TaskTracking';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, BookOpen, ClipboardList, Compass, Flag, Heart, Home, Map, Tent, X } from 'lucide-react';
+import { ArrowLeft, BookOpen, ClipboardList, Compass, Flag, Heart, Home, Map, RotateCcw, Tent, X } from 'lucide-react';
+import { AdventureActions, AdventureLayout } from './AdventureActions';
 import { currencyIcon } from '../assets';
 import { getAdventureCompanions, resolveAdventureCompanion } from './AdventureCompanions';
 import { AdventureHome } from './AdventureHome';
@@ -16,7 +18,7 @@ import type { Inventory, ItemId, ItemRegistry, PetState } from '../core/petTypes
 import type { CommunityRoute } from '../core/communityTypes';
 import type { RegionId } from '../core/expeditionTypes';
 import { regionIds, regions } from '../core/expeditionData';
-import { landmarkId, legacyPurposeLandmark, parseLandmarkId, expeditionRegionForMap, mapRegionForExpedition, nextLandmarks, landmarkNames } from '../core/landmarkProgress';
+import { isLandmarkId, landmarkId, legacyPurposeLandmark, parseLandmarkId, expeditionRegionForMap, mapRegionForExpedition, nextLandmarks, landmarkNames } from '../core/landmarkProgress';
 import { AdventureStorage, type AdventureStoragePanel } from './AdventureStorage';
 import { DialogScope, DialogShell } from './DialogShell';
 import { AdventureMap } from './AdventureMap';
@@ -39,7 +41,7 @@ import '../styles/exploration-campaign.css';
 interface Props {
   pet: PetState; actorId: string; actorName: string; portrait: string; happyPortrait?: string; registry: ItemRegistry; icons: Record<string, string>;
   installedMods: readonly InstalledPetModSummary[]; update: (fn: (pet: PetState) => PetState) => void;
-  onBack: () => void; onKitchen: () => void; communityRoute?: CommunityRoute; onCommunity?: () => void; initialOutpost?: OutpostRequest; onShop?: () => void;
+  onHome?: () => void; onBack: () => void; onKitchen: () => void; communityRoute?: CommunityRoute; onCommunity?: () => void; initialOutpost?: OutpostRequest; onShop?: () => void;
   onBuy: (id: ItemId, quantity: number) => void; onUseHomeItem: (id: ItemId, quantity: number) => void;
   onToggleItemFavorite: (id: ItemId) => void;
   onMuseum?: () => void;
@@ -75,14 +77,27 @@ const AdventureContent = (props: Props) => {
   }, [purpose, nav.museumVisit, nav.campaignVisit]);
   const region = selection ? expeditionRegionForMap[selection.region] : 'valley';
   const unlocked = isAdventureMapUnlocked(pet.adventure), recommended = nextLandmarks(pet.adventure)[0];
-  const go = (screen: ExplorationNavigation['screen'], extra: Partial<ExplorationNavigation> = {}, replace = false) => { action.cancel(); navigate({ ...nav, screen, ...extra }, replace); setOverlay(undefined); };
+  const go = (screen: ExplorationNavigation['screen'], extra: Partial<ExplorationNavigation> = {}, replace = false) => {
+    action.cancel();
+    navigate({ ...nav, screen, ...extra }, replace || screen === nav.screen);
+    setOverlay(undefined);
+  };
   const openOutpost = (request: OutpostRequest) => {
     if (request.view === 'commissions') return go('home');
     if (request.view === 'journal') return go('journal');
     if (request.view === 'tasks') return go('tasks', { taskKind: request.kind });
     if ('region' in request) go(request.view === 'camp' ? 'growth' : 'prepare', { selection: { region: mapRegionForExpedition[request.region], node: request.node ?? (request.target ? 'gather' : 'entrance') }, mode: 'manual', target: request.target, campaignVisit: undefined, museumVisit: request.museumVisit });
   };
-  const openMap = (r: RegionId = region) => unlocked ? go('map', { selection: { region: mapRegionForExpedition[r], node: nextLandmarks(pet.adventure).find(value => value.region === mapRegionForExpedition[r])?.node ?? 'entrance' }, campaignVisit: undefined, museumVisit: undefined }) : go('prepare', { selection: 'tutorial', mode: 'manual', campaignVisit: undefined, museumVisit: undefined });
+  const openMap = (r: RegionId = region) => {
+    if (!unlocked && representedActor) return go(pending ? 'receipt' : 'journey');
+    const mapRegion = mapRegionForExpedition[r];
+    const node = (selection?.region === mapRegion ? selection.node : undefined)
+      ?? nextLandmarks(pet.adventure).find(value => value.region === mapRegion)?.node ?? 'entrance';
+    go(unlocked ? 'map' : 'prepare', {
+      selection: unlocked ? { region: mapRegion, node } : 'tutorial',
+      target: undefined, campaignVisit: undefined, museumVisit: undefined,
+    });
+  };
   const openTaskVisit = (id: CampaignVisitId) => { const visit = campaignVisits[id]; setBag({}); go('prepare', { selection: { region: visit.region, node: visit.node }, mode: 'manual', target: undefined, campaignVisit: id, museumVisit: undefined }); };
   const storage = (panel: AdventureStoragePanel) => panel === 'pack' ? go('prepare', { selection: nav.selection ?? recommended ?? 'tutorial', mode: 'manual' }) : setOverlay(panel);
   const move = (fn: (p: PetState) => PetState) => action.run(() => update(current => {
@@ -106,30 +121,44 @@ const AdventureContent = (props: Props) => {
     const progress = adventureTripProgress(pet, trip);
     if (progress.steps >= progress.total && (!trip.campaign || campaignVisitComplete(getCampaignState(pet, trip.campaign.visitId), trip.campaign.visitId))) move(p => returnFromAdventure(p, trip.id)); else setOverlay('return');
   };
-  const primary = () => pending ? go('receipt') : trip ? go('journey') : !unlocked ? go('prepare', { selection: 'tutorial', mode: 'manual', campaignVisit: undefined, museumVisit: undefined }) : recommended ? go('prepare', { selection: recommended, mode: 'manual', campaignVisit: undefined, museumVisit: undefined }) : openMap();
+  const primary = () => pending ? go('receipt') : trip ? go('journey') : !unlocked || recommended
+    ? go('prepare', { selection: unlocked && recommended ? recommended : 'tutorial', target: undefined, campaignVisit: undefined, museumVisit: undefined })
+    : openMap();
   const primaryLabel = pending ? '领取上次探险收获' : trip ? '继续当前探险' : !unlocked ? '开始新手踩点 · 4 个阶段' : recommended ? `下一站：${landmarkNames[recommended.region][recommended.node]}` : '选择目的地';
-  return <ExplorationHandbookNavigation.Provider value={() => go('journal', { target: 'help' })}><DialogScope status={<ExplorationHarvestStatus pet={pet} interactive={false} />}><div className="exploration-app" data-screen={nav.screen} data-action-phase={action.phase}>
+  const lastTrip = pet.adventure.journal[0];
+  const repeat = lastTrip && !lastTrip.campaignVisit && !lastTrip.museumVisit && isLandmarkId(lastTrip.purpose)
+    ? parseLandmarkId(lastTrip.purpose) : undefined;
+  return <ExplorationHandbookNavigation.Provider value={() => go('journal', { target: 'help' })}><DialogScope status={<ExplorationHarvestStatus pet={pet} interactive={false} />}><AdventureLayout screen={nav.screen} phase={action.phase}>
     <nav className="exploration-rail" aria-label="探险导航"><div className="exploration-brand"><Compass size={42} strokeWidth={1.2} /><strong>PocPet</strong></div><div className="exploration-rail-links">
       <button aria-current={nav.screen === 'home' ? 'page' : undefined} onClick={() => go('home')}><Flag /><span>前哨</span></button>
       <button aria-current={['map','prepare','journey','receipt'].includes(nav.screen) ? 'page' : undefined} onClick={() => openMap()}><Map /><span>地图</span></button>
       <button aria-current={nav.screen === 'tasks' ? 'page' : undefined} onClick={() => go('tasks')}><ClipboardList /><span>任务{Object.values(pet.adventure.campaign.tasks).some(record => record && !record.claimedAt) && ' ·'}</span></button>
       <button aria-current={nav.screen === 'growth' ? 'page' : undefined} onClick={() => go('growth')}><Tent /><span>成长</span></button><button aria-current={nav.screen === 'journal' ? 'page' : undefined} onClick={() => go('journal')}><BookOpen /><span>手册</span></button>
-    </div><button className="exploration-rail-home" onClick={leave}><Home /><span>小窝</span></button></nav>
+    </div><button className="exploration-rail-home" onClick={props.onHome ?? leave}><Home /><span>小窝</span></button></nav>
     <header className="exploration-header"><div className="exploration-heading"><button className="icon-button" onClick={back} aria-label={nav.screen === 'home' ? '返回小窝' : '返回上一页'}><ArrowLeft /></button><h2>{screenNames[nav.screen]}</h2><span className="exploration-heading-note">{nav.screen === 'home' ? '旅途从这里开始' : nav.screen === 'map' ? '沿着小路，发现新的故事' : nav.screen === 'journal' ? '把走过的风景记下来' : '和伙伴一起，慢慢探索'}</span></div><div className="exploration-header-tools"><ExplorationHarvestStatus pet={pet} /><div className="exploration-wallet"><span aria-label={`${formatInteger(pet.coins)} 金币`}><img src={currencyIcon} alt="" /><b>{formatInteger(pet.coins)}</b></span><span aria-label={`${formatInteger(pet.hearts)} 心心`}><Heart size={22} /><b>{formatInteger(pet.hearts)}</b></span></div>{nav.screen !== 'prepare' && nav.screen !== 'journey' && <ExplorationHelp pet={pet} destination={destination} purpose={purpose} mode={nav.mode} />}</div>
     </header>
     <main className="exploration-main" ref={mainRef} onScroll={event => { scrollPositions.current[scrollKey] = event.currentTarget.scrollTop; }}>
+      {nav.screen !== 'map' && <TaskStrip />}
       {nav.screen === 'home' && <AdventureHome pet={pet} actor={shownActor} roster={roster} registry={registry} icons={icons} update={update} primaryLabel={primaryLabel} onPrimary={primary} onMap={() => openMap()} onJournal={() => go('journal', { target: undefined })} onTasks={() => go('tasks')} onSupplies={() => setOverlay('supplies')} onStarter={() => update(claimAdventureStarter)} />}
       {nav.screen === 'map' && <AdventureMap embedded adventure={pet.adventure} pet={pet} icons={icons} registry={registry} onOutpost={openOutpost} selection={selection} portrait={portrait} onSelect={value => navigate({ ...nav, selection: value, target: undefined, campaignVisit: undefined, museumVisit: undefined }, true)} onResume={() => go('journey')} onCollect={() => go('receipt')} onClose={back} onPrepare={() => go('prepare')} />}
       {nav.screen === 'prepare' && <section className="exploration-preparation"><div className="exploration-preparation-toolbar"><div className="exploration-inline-actions"><button onClick={() => openMap()}>更换目的地</button><button onClick={() => setOverlay('supplies')}>购买补给与工具</button></div><ExplorationHelp pet={pet} destination={destination} purpose={purpose} mode={nav.mode} /></div>
-        <AdventurePreparation gatherMultiplier={gatherMultiplier} onGatherMultiplier={setGatherMultiplier} onToggleItemFavorite={onToggleItemFavorite} embedded pet={pet} actor={shownActor} registry={registry} icons={icons} bag={bag} destination={destination} purpose={purpose} campaignVisit={nav.campaignVisit} onCampaignVisit={campaignVisit => { setBag({}); navigate({ ...nav, campaignVisit }, true); }} museumVisit={nav.museumVisit} onPack={changeBag} onDepart={depart} onClose={back} onUseHomeItem={onUseHomeItem} perform={fn => { if (!busy) fn(); }} update={update} /></section>}
+        <AdventurePreparation gatherMultiplier={gatherMultiplier} onGatherMultiplier={setGatherMultiplier} onToggleItemFavorite={onToggleItemFavorite} embedded busy={busy} pet={pet} actor={shownActor} registry={registry} icons={icons} bag={bag} destination={destination} purpose={purpose} campaignVisit={nav.campaignVisit} onCampaignVisit={campaignVisit => { setBag({}); navigate({ ...nav, campaignVisit }, true); }} museumVisit={nav.museumVisit} onPack={changeBag} onDepart={depart} onClose={back} onUseHomeItem={onUseHomeItem} perform={fn => { if (!busy) fn(); }} update={update} /></section>}
       {nav.screen === 'journey' && (trip ? <><p className="exploration-trip-progress">{adventureJourneyName(trip.region, trip.purpose)} · {campaignEventVisible(pet) ? '聚餐准备' : `${adventureTripProgress(pet, trip).steps}/${adventureTripProgress(pet, trip).total} 阶段`}</p><AdventureJourneyView key={trip.id} pet={pet} portrait={shownActor.portrait} neighbor={neighbor} mods={props.installedMods} update={update} move={move} busy={busy} onStorage={storage} onReturn={requestReturn} onTasks={() => go('tasks')} /></> : <section><p>行程已结束。</p><button onClick={() => go(pending ? 'receipt' : 'home')}>查看收获与下一站</button></section>)}
-      {nav.screen === 'receipt' && (pending ? <AdventureReceipt pet={pet} result={pending} portrait={shownActor.portrait} registry={registry} icons={icons} update={update} /> : <section className="exploration-next"><h3>收获已入库</h3><p>{pet.recentEvent}</p>{pet.adventure.campaign.startedAt && <button className="primary-button" onClick={() => go('tasks')}>看看聚餐任务与待领心意</button>}<button className="secondary-button" onClick={primary}>{primaryLabel}</button>{regionIds.filter(id => expedition.regions[id].surveyed && !expedition.regions[id].base).map(id => <button key={id} onClick={() => openOutpost({ view: 'camp', region: id })}>建设{regions[id].name}营地，缩短伙伴委托耗时</button>)}</section>)}
+      {nav.screen === 'receipt' && (pending ? <AdventureReceipt pet={pet} result={pending} portrait={shownActor.portrait} registry={registry} icons={icons} update={update} /> : <section className="exploration-next"><h3>收获已入库</h3><p>{pet.recentEvent}</p>{pet.adventure.campaign.startedAt && <button className="primary-button" onClick={() => go('tasks')}>看看聚餐任务与待领心意</button>}{regionIds.filter(id => expedition.regions[id].surveyed && !expedition.regions[id].base).map(id => <button key={id} onClick={() => openOutpost({ view: 'camp', region: id })}>建设{regions[id].name}营地，缩短伙伴委托耗时</button>)}</section>)}
       {nav.screen === 'growth' && <AdventureGrowth pet={pet} update={update} region={region} onRegion={id => navigate({ ...nav, selection:{region:mapRegionForExpedition[id]} },true)} onMap={() => openMap(region)} onShop={() => setOverlay('supplies')} onCommissions={() => go('home')} />}
       {nav.screen === 'journal' && <TravelJournal embedded key={nav.target === 'help' ? 'help' : 'records'} initialTab={nav.target === 'help' ? 'help' : 'records'} pet={pet} onClose={back} onMap={() => openMap()} onReceipt={() => go('receipt')} />}
       {nav.screen === 'tasks' && <ExplorationTasks key={nav.taskKind ?? 'quarterly'} pet={pet} actorId={actorId} actorName={actorName} kind={nav.taskKind} onKind={taskKind => navigate({ ...nav, taskKind }, true)} mods={props.installedMods} update={update} onVisit={openTaskVisit} onMap={() => openMap()} onResume={() => go('journey')} onReceipt={() => go('receipt')} tab={nav.taskTab ?? 'current'} onTab={taskTab => navigate({ ...nav, taskTab }, true)} />}
       {nav.screen === 'receipt' && props.onMuseum && (pending?.museumVisit || pet.adventure.journal[0]?.museumVisit) && <button className="secondary-button" onClick={props.onMuseum}>回纪念馆查看委托与展品</button>}
     </main>
+    {representedActor && ['tasks', 'growth', 'journal', 'map'].includes(nav.screen) && <AdventureActions>
+      <strong>{adventureJourneyName(representedActor.region, representedActor.purpose)}</strong>
+      <button className="primary-button" onClick={primary}><Compass size={19} />{pending ? '领取收获' : '继续探险'}</button>
+    </AdventureActions>}
+    {nav.screen === 'receipt' && !pending && !trip && <AdventureActions>
+      {repeat && <button className="secondary-button" onClick={() => go('prepare', { selection: repeat, target: undefined, campaignVisit: undefined, museumVisit: undefined })}><RotateCcw size={17} />再去一次</button>}
+      <button className="primary-button" onClick={primary}><Compass size={19} />{primaryLabel}</button>
+    </AdventureActions>}
     {overlay && overlay !== 'return' && <AdventureStorage onToggleItemFavorite={onToggleItemFavorite} key={overlay} panel={overlay} pet={pet} registry={registry} icons={icons} bag={bag} destination={destination} purpose={purpose} onPack={changeBag} onDepart={depart} onPanel={storage} onClose={() => setOverlay(undefined)} onBuy={onBuy} onUseHomeItem={onUseHomeItem} update={update} />}
     {overlay === 'return' && trip && <DialogShell role="alertdialog" className="exploration-confirm-sheet" labelId="exploration-return-title" onClose={() => setOverlay(undefined)}><header><h3 id="exploration-return-title">提前返回前哨</h3><button className="icon-button" aria-label="取消返程" onClick={() => setOverlay(undefined)}><X /></button></header><div className="exploration-sheet-body"><p>{trip.museum ? '纪念馆委托和回访记录都会保留，下次可以从已完成的步骤继续。未交付的料理随行囊带回。' : trip.campaign ? '聚餐准备、已交的材料和待领心意都会保留。下次来接着办，未用的东西随行囊带回。' : '保留当前行囊、已获得的采集奖励与研究进度。本次未完成的地标不会获得首次完成奖励。'}</p><p>这趟已经完成 {adventureTripProgress(pet, trip).steps}/{adventureTripProgress(pet, trip).total} 阶段；返程不额外消耗。</p></div><footer><button data-dialog-autofocus onClick={() => setOverlay(undefined)}>继续探险</button><button className="primary-button" onClick={() => { move(p => returnFromAdventure(p, trip.id)); setOverlay(undefined); }}>确认返程</button></footer></DialogShell>}
-  </div></DialogScope></ExplorationHandbookNavigation.Provider>;
+  </AdventureLayout></DialogScope></ExplorationHandbookNavigation.Provider>;
 };

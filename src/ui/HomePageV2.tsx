@@ -1,5 +1,6 @@
+import { TaskStrip } from './tasks/TaskTracking';
 import { ArrowUpRight, Bath, CalendarDays, ChefHat, Gamepad2, Gift, Headphones, LockKeyhole, Moon, PackageOpen, ShoppingBag, Smile, Sparkles, Sprout, Ticket, Timer, Trophy } from 'lucide-react';
-import { canClaimBoostCardDailyReward, dreamProjectCategories, gardenCompensationRewardId, getAchievementSummary, getClassicLegacyAppleCost, getClassicLegacyLevelCoinCost, getDailyWishView, getDreamProjectSupplySupplement, getDreamStageEligibility, getReturnWelcomeView, goldenAppleGachaStarterGiftRewardId, isClassicEndgameComplete, isClassicEndgameUnlocked } from '../core/pet';
+import { canClaimBoostCardDailyReward, dreamProjectCategories, gardenCompensationRewardId, hasClaimableAchievementReward, getClassicLegacyAppleCost, getClassicLegacyLevelCoinCost, getDailyWishView, getDreamProjectSupplySupplement, getDreamStageEligibility, getReturnWelcomeView, goldenAppleGachaStarterGiftRewardId, isClassicEndgameComplete, isClassicEndgameUnlocked } from '../core/pet';
 import { activityText as L } from '../core/kitchenRecipes';
 import { getCompanionWish } from '../core/companionMemories';
 import { gameName, miniGameUnlockLevel } from '../core/miniGames';
@@ -73,7 +74,7 @@ export const HomePageV2 = (props: Props) => {
     pet.community.fishing.active?.mode === 'idle' ? '伙伴在小屋挂机钓鱼' : pet.community.fishing.active ? '回到水边，继续这一竿' : pet.community.fishing.pending ? '小屋有鱼获待领取' : undefined,
     props.gardenReminder === 'ready' ? '果园有果实可以收获' : gardenGiftReady ? '果园补偿待领取' : props.gardenReminder === 'withered' ? '果园有植物需要照顾' : undefined,
   ].filter(Boolean).join(' · ') || '果树、菜地、养殖、钓鱼与委托';
-  const achievementGiftReady = getAchievementSummary(pet).claimable > 0;
+  const achievementGiftReady = hasClaimableAchievementReward(pet);
   const dreamsUnlocked = isClassicEndgameUnlocked(pet);
   const dreamGiftReady = dreamProjectCategories.some(category => {
     if (getDreamProjectSupplySupplement(pet, category).amount > 0) return true;
@@ -92,10 +93,11 @@ export const HomePageV2 = (props: Props) => {
     : props.isCriticallyHungry ? t('ui.actionDock.lowHunger')
       : props.isLowEnergy ? t('ui.actionDock.lowEnergy') : L('消耗体力，恢复心情', 'Spend energy to lift their mood');
   return <div className="home-v2"><div className="home-v2-title"><div><p>OUR LITTLE HOME</p><h2>{L(`${pet.name} 的小窝`, `${pet.name}’s little home`)}</h2></div><span>{L(`相伴第 ${Math.max(1, Math.floor(pet.ageSeconds / 86400) + 1)} 天`, `Day ${Math.max(1, Math.floor(pet.ageSeconds / 86400) + 1)} together`)}</span></div>
+    <TaskStrip home />
     <div className="home-v2-grid"><section className="home-companion-card"><HomeVisits pet={pet} actorId={actorId} installedMods={props.installedMods} update={props.update}>{visitor => <div className="home-room"><PetDisplay pet={pet} onInteract={onInteract} canUpgrade={canUpgrade} isPetBusy={busy} nextUpgradeCost={nextUpgradeCost} onUpgrade={onUpgrade} overlay={pomodoroOverlay} roomDecorations={roomDecorations} petStatusImages={petStatusImages} petActivityImages={petActivityImages} getStatusLabel={getStatusLabel} onOpenAppearance={props.onOpenAppearance} visitor={visitor} /></div>}</HomeVisits><button className="home-event" onClick={props.onOpenNotices} aria-label={L('查看完整消息', 'Read full message')}><span>✦</span><p>{pet.recentEvent}</p><span>›</span></button>
       <CompanionStatus pet={pet} />
       <nav className="home-care-bar" aria-label={L('日常照顾', 'Daily care')}>
-        <button onClick={onOpenInventory}><PackageOpen size={20} />{L('背包 / 喂食', 'Bag / Feed')}</button>
+        <button onClick={onOpenInventory} data-reward-target="bag"><PackageOpen size={20} />{L('背包 / 喂食', 'Bag / Feed')}</button>
         <button disabled={quickPlayBlocked} title={quickPlayHint} onClick={() => onAction('play')}><Smile size={20} />{L('玩耍', 'Play')}</button>
         <button disabled={busy || props.isCriticallyHungry} onClick={() => onAction('clean')}><Bath size={20} />{L('清洁', 'Wash')}</button>
         <button disabled={busy} onClick={() => onAction('sleep')}><Moon size={20} />{pet.isSleeping ? L('叫醒', 'Wake') : L('睡觉', 'Sleep')}</button>

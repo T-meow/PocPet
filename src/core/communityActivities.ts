@@ -1,3 +1,4 @@
+import { canSpendCompanionTime } from './kitchen';
 import { getEffectiveDailyDateKey } from './gameClock';
 import { getWeekStartDateKey } from './dailyReset';
 import { projectIds } from './expeditionData';
@@ -8,7 +9,7 @@ import { getDish, getRecipeUnlockReason } from './kitchenRecipes';
 import { completedChapter, completedLandmark, landmarkNames } from './landmarkProgress';
 import type { CommunityActivityBoard } from './communityTypes';
 import type { ProjectId } from './expeditionTypes';
-import type { PetState } from './petTypes';
+import type { Inventory, PetState } from './petTypes';
 
 export const getProjectThemeReason = (pet: PetState, id: ProjectId, theme: ProjectTheme, now = Date.now()): string => {
   if (!isProjectTheme(id, theme)) return '这个活动没有该主题';
@@ -54,10 +55,24 @@ export const advanceCommunityActivities = (pet: PetState, now = Date.now()): Pet
   const board = getCommunityActivityBoard(pet, now);
   return board === pet.community.activityBoard ? pet : { ...pet, community: { ...pet.community, activityBoard: board } };
 };
+export const getProjectDelivery = (pet: PetState, id: ProjectId): Inventory => {
+  const p = pet.community.expedition.projects[id], data = getProjectTheme(id, p.theme);
+  return p.stage === 0 ? data.supplies : p.stage === 1 ? data.meals : {};
+};
+export const getProjectContributionReason = (pet: PetState, id: ProjectId) => {
+  const p = pet.community.expedition.projects[id];
+  if (pet.timePause) return '时间已冻结，恢复后继续筹备';
+  if (!p.theme || p.reward) return '先接下活动邀请';
+  if (!canSpendCompanionTime(pet) || pet.pomodoro.isRunning) return '等伙伴休息或忙完后，再一起准备';
+  if (Object.entries(getProjectDelivery(pet, id)).some(([item, n]) => (pet.inventory[item] ?? 0) < n)) return '本阶段物资还未备齐，已交付阶段会一直保留';
+  if (p.stage === 2 && (pet.hunger < 4 || pet.energy < 4)) return '举办需要饱食 4、体力 4，请先补充';
+  if (p.completed >= Number.MAX_SAFE_INTEGER) return '活动记录已达上限';
+  return '';
+};
 export const getCommunityActivityReminder = (pet: PetState, now = Date.now()) => {
   const projects = pet.community.expedition.projects;
   if (projectIds.some(id => projects[id].reward)) return { text: '邻居回礼待领取', ready: true };
-  if (projectIds.some(id => projects[id].theme && projects[id].stage === 2)) return { text: '活动已备齐，随时举办', ready: true };
+  if (projectIds.some(id => projects[id].theme && projects[id].stage === 2 && !getProjectContributionReason(pet, id))) return { text: '活动已备齐，随时举办', ready: true };
   if (projectIds.some(id => projects[id].theme)) return { text: '社区活动筹备中', ready: false };
   const board = getCommunityActivityBoard(pet, now);
   return board.project && !board.accepted ? { text: '本周活动邀请', ready: true } : undefined;

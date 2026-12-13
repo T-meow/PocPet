@@ -367,3 +367,22 @@ export const hasAuthorFollowGiftCloudMarker = async (storage: ToyCloudStorage) =
 export const writeAuthorFollowGiftCloudMarker = async (storage: ToyCloudStorage) => {
   await storage.setCloudStorage({ [authorFollowGiftCloudKey]: '1' });
 };
+
+// Keep the reservation until the ticket balance and local receipt commit together.
+export const settleAuthorGift = async (
+  storage: ToyCloudStorage, owner: string, verified: boolean, deliver: (grant: boolean) => boolean,
+) => {
+  const receipt = 'pending:' + owner;
+  const read = async () => (await storage.getCloudStorage([authorFollowGiftCloudKey]))[authorFollowGiftCloudKey];
+  let marker = await read();
+  if (!marker && verified) {
+    await storage.setCloudStorage({ [authorFollowGiftCloudKey]: receipt });
+    marker = await read();
+  }
+  if (marker === '1') return deliver(false) ? 'synced' : 'retry';
+  if (marker !== receipt) return marker ? 'other' : 'unverified';
+  if (!deliver(true)) return 'retry';
+  await writeAuthorFollowGiftCloudMarker(storage);
+  if (await read() !== '1') return 'retry';
+  return 'paid';
+};

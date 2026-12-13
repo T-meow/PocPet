@@ -47,8 +47,7 @@ import { completeLegacyExploration } from './explorationMigration';
 
 const travelStopsEnergyRecovery = (pet: PetState) => Boolean(isIdleFishing(pet) || (pet.adventure.active?.rulesVersion ?? 0) >= 8);
 
-export const getEnergyRecoveryInfo = (pet: PetState, now = Date.now()) => {
-  const current = normalizePet(pet, now);
+export const getEnergyRecoveryInfo = (current: PetState, now = Date.now()) => {
   const energyCap = getPetEnergyCap(current);
   const intervalMs = getEnergyRecoveryIntervalMs(current, current.isSleeping, now);
   if (current.energy >= energyCap) {
@@ -501,10 +500,11 @@ const advanceProtectedSlice = (pet: PetState, from: number, to: number): PetStat
   };
 };
 
-const advancePetInternal = (pet: PetState, now = Date.now(), eventContext?: NeighborEventContext): PetState => {
+const advancePetInternal = (pet: PetState, now: number, eventContext: NeighborEventContext | undefined, live: boolean): PetState => {
   const clockReconciled = reconcilePetClock(pet, now);
   const useHistoricalDateKeys = clockReconciled.rolledBackByMs === 0;
-  const normalized = enforceAdventureHealth(normalizePet(clockReconciled.pet, now, { preserveExpiredPartnerSchedule: true, preserveMiniGameSession: true }), Math.min(pet.lastUpdatedAt, now));
+  const normalized = enforceAdventureHealth(live ? clockReconciled.pet :
+    normalizePet(clockReconciled.pet, now, { preserveExpiredPartnerSchedule: true, preserveMiniGameSession: true }), Math.min(pet.lastUpdatedAt, now));
   const simulationStartedAt = Math.min(normalized.lastUpdatedAt, now);
   const normalizedForSimulation = useHistoricalDateKeys && clockReconciled.pet.pomodoro?.isRunning
     ? {
@@ -536,6 +536,7 @@ const advancePetInternal = (pet: PetState, now = Date.now(), eventContext?: Neig
   // Finish even a sub-second protected interval before a result can be claimed and cleared.
   if (deltaMs < 1000 && (!scheduleForInterval || deltaMs === 0)) {
     const current = withWeatherForTime(advancePartnerSchedule(prepared, now), now);
+    if (live && !current.pomodoro.isRunning) return ensureYearlyStatsForDate(current, now);
     return ensureYearlyStatsForDate(advancePomodoro(
       current.pomodoro.isRunning ? { ...current, lastInteractionAt: now } : current,
       now,
@@ -746,14 +747,30 @@ const advancePetInternal = (pet: PetState, now = Date.now(), eventContext?: Neig
   return applyDailyEncounter(next, now, eventContext);
 };
 
-export const advancePet = (...args: Parameters<typeof advancePetInternal>): PetState => {
-  const now = args[1] ?? Date.now();
-  if (args[0].timePause !== undefined) return migrateCommunityMarketPricing(normalizePet(args[0], now, { preserveExpiredPartnerSchedule: true, preserveMiniGameSession: true }));
-  if ((args[0].adventure.active?.rulesVersion ?? 11) < 11) args[0] = completeLegacyExploration(normalizePet(args[0], now, { preserveExpiredPartnerSchedule: true, preserveMiniGameSession: true }), now);
-  let pet = advanceAdventureCommissions(enforceAdventureHealth(updatePetSatiety(advancePetInternal(...args)), now), now);
+export const advancePet = (pet: PetState, now = Date.now(), context?: NeighborEventContext) =>
+  advancePetAt(pet, now, context, false);
+
+// Only an already loaded session may skip migration. Clock changes and offline
+// gaps still take the full path, as do imports and arbitrary domain actions.
+export const advanceSessionTick = (pet: PetState, now: number, context?: NeighborEventContext) => {
+  if (pet.timePause) return pet;
+  const live = now >= pet.timeGuard.lastObservedAt && now >= pet.lastUpdatedAt && now - pet.lastUpdatedAt < 10_000
+    && pet.timeGuard.maxDailyDateKey === getDailyResetDateKey(now) && getDailyResetDateKey(pet.lastUpdatedAt) === pet.timeGuard.maxDailyDateKey
+    && !pet.pomodoro.isRunning && (pet.adventure.active?.rulesVersion ?? 11) >= 11;
+  return advancePetAt(pet, now, context, live);
+};
+
+const advancePetAt = (source: PetState, now: number, context: NeighborEventContext | undefined, live: boolean): PetState => {
+  if (source.timePause !== undefined) return migrateCommunityMarketPricing(normalizePet(source, now, { preserveExpiredPartnerSchedule: true, preserveMiniGameSession: true }));
+  if ((source.adventure.active?.rulesVersion ?? 11) < 11) source = completeLegacyExploration(normalizePet(source, now, { preserveExpiredPartnerSchedule: true, preserveMiniGameSession: true }), now);
+  let pet = advanceAdventureCommissions(enforceAdventureHealth(updatePetSatiety(advancePetInternal(source, now, context, live)), now), now);
   // Rewards delivered by this update enter the warehouse after historical
   // commerce, so freshly completed work cannot supply yesterday's shelves.
-  const delivered = Object.fromEntries(Object.entries(pet.inventory).map(([id, quantity]) => [id, Math.max(0, quantity - (args[0].inventory[id] ?? 0))]).filter(([, quantity]) => Number(quantity) > 0)) as Record<string, number>;
+  const delivered: Record<string, number> = {};
+  if (pet.inventory !== source.inventory) for (const [id, quantity] of Object.entries(pet.inventory)) {
+    const gain = quantity - (source.inventory[id] ?? 0);
+    if (gain > 0) delivered[id] = gain;
+  }
   if (Object.keys(delivered).length) pet = { ...pet, inventory: Object.fromEntries(Object.entries(pet.inventory).map(([id, quantity]) => [id, quantity - (delivered[id] ?? 0)])) };
   // Rods remain in the warehouse during idle fishing. Interleave their uses
   // with restocks so reserved durability is released only when actually used.

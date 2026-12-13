@@ -112,6 +112,6 @@ export const hostMuseumCuration = (pet: PetState, id: number, revision: number, 
       best: (old.best[draft.theme]?.rating ?? 0) < quote.rating ? { ...old.best, [draft.theme]: { rating: quote.rating, exhibits: [...draft.exhibits], dishes: [...draft.dishes] } } : old.best,
       appearance: { ...old.appearance,
         frame: old.stars < museumStarRequirements.prestigeFrame && stars >= museumStarRequirements.prestigeFrame ? 'prestige' : !old.hosted ? 'common' : old.appearance.frame,
-        title: old.stars < museumStarRequirements.curatorTitle && stars >= museumStarRequirements.curatorTitle ? 'curator' : old.appearance.title } },
+        title: old.appearance.title !== 'panorama' && old.stars < museumStarRequirements.curatorTitle && stars >= museumStarRequirements.curatorTitle ? 'curator' : old.appearance.title } },
     recentEvent: `「${museumThemes[draft.theme].name}」举办完成，评分 ${quote.rating} 星，累计策展星 +${quote.stars}。${weekly ? '本周纪念页已收藏。' : ''}` };
 };

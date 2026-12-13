@@ -1,3 +1,5 @@
+import { TrackButton, useTaskReturn, useTracker } from '../tasks/TaskTracking';
+import { taskProgress } from '../tasks/taskProgress';
 import { useState } from 'react';
 import { Coins } from 'lucide-react';
 import { communityTaskHearts } from '../../core/activityHearts';
@@ -28,10 +30,11 @@ const noteArt: Partial<Record<CommissionTemplate, { item: BuiltinItemId; tone: s
 };
 
 export const CommunityBoard = (props: CommunityPanelProps & { actorId: string; actorName: string; onFishing: (water?: WaterId) => void; onFarm?: (place: 'field' | 'coop' | 'barn') => void }) => {
-  const { pet, update, onExplore, onKitchen, onFishing, onFarm, registry, onOpenOutpost, itemIconMap } = props;
-  const [selected, setSelected] = useState<string | null>(null);
+  const { pet, update, onKitchen, registry, itemIconMap } = props;
+  const tracker = useTracker(), focus = useTaskReturn('board');
+  const [selected, setSelected] = useState<string | null>(() => focus && /^(daily|order):/.test(focus.key) ? focus.key.slice(6) : null);
   const tasks = getCommunityTasks(pet), candidates = getCommunityCandidates(pet), day = getCommunityDay(pet), accepted = pet.community.boardDay === day ? pet.community.acceptedToday : [];
-  const notes = [...tasks, ...candidates.filter(task => !tasks.some(active => active.id === task.id))];
+  const notes = [...tasks.slice().sort((a, b) => Number(canClaimCommunityTask(pet, b)) - Number(canClaimCommunityTask(pet, a))), ...candidates.filter(task => !tasks.some(active => active.id === task.id))];
   const selectedTask = notes.find(task => task.id === selected);
   const free = canSpendCompanionTime(pet), warmDone = pet.community.firstOrderDelivered;
   const specialtyUsed = pet.community.specialtyOrders.acceptedDay >= specialtyDay(pet);
@@ -40,30 +43,30 @@ export const CommunityBoard = (props: CommunityPanelProps & { actorId: string; a
   const close = () => setSelected(null);
   const details = (task: CommunityTask) => {
     const active = tasks.some(value => value.id === task.id);
+    const key = 'daily:' + task.id, next = active && taskProgress(pet, key)?.next;
     const def = commissionDefinitions[task.template], used = accepted.includes(task.id), sameKind = tasks.some(t => t.template === task.template);
     return <CommunityDetailDialog title={def.name} eyebrow={active ? '已接取 · 不过期' : used ? '今日已接过' : '今日候选'} onClose={close}>
       <div className="community-letter"><img className="community-letter-item" src={icon(art(task).item)} alt="" /><p>{def.detail}</p><p className="community-letter-reward"><Coins size={16} />酬谢：{getCommunityTaskRewardCoins(task)} 金币 · {communityTaskHearts} 小心心</p></div>
       <p>地点：{def.region ? regionNames[mapRegionForExpedition[def.region]] + (def.node ? '／' + landmarkNames[mapRegionForExpedition[def.region]][def.node] : '') : def.water ? '钓鱼小屋／对应水域' : '社区'} · {def.event ? '必须记录接取后的行动' : '接受库存'}</p>
       <p>交付数量：{def.deliveryItem ? '行囊便当 ×1（现场扣除）' : def.take ? Object.entries(def.take).map(([id, n]) => (registry?.get(id)?.name ?? getInventoryItem(id as ItemId)?.name ?? id) + ' ×' + n).join('、') : '只记录行动，不扣物品'}</p>
       {active ? <>
+        <TrackButton taskKey={key} />
         {def.event && <p className="community-note">{task.found ? '✓ 已记录有效行动' : '○ 等待接取后的有效行动'}</p>}
         {Object.entries(def.take ?? {}).map(([id, n]) => <p key={id}>交付 {registry?.get(id)?.name ?? getInventoryItem(id as ItemId)?.name ?? id} ×{n} · 持有 {pet.inventory[id] ?? 0}</p>)}
         <div className="community-actions">
-          {def.region && def.node && onOpenOutpost && <button className="secondary-button" onClick={() => onOpenOutpost({ view: 'manual', region: def.region!, node: def.node, target: Object.keys(def.take ?? {})[0] })}>前往目标地标</button>}
-          {def.recipe && <button className="secondary-button" onClick={() => onKitchen(def.recipe)}>去厨房制作</button>}
+          {next && <button className="secondary-button" onClick={() => tracker.travel(key, next)}>{next.page === 'adventure' ? '前往目标地标' : next.page === 'kitchen' ? '去厨房制作' : next.water ? '去对应水域钓鱼' : '去生产地点'}</button>}
           <button className="primary-button" disabled={!canClaimCommunityTask(pet, task) || Boolean(pet.adventure.active || pet.community.fishing.active)} onClick={() => { update(p => claimCommunityTask(p, task.id)); close(); }}>交付并领取酬谢</button>
-          {!task.found && task.template.startsWith('fish_') && <button className="secondary-button" onClick={() => onFishing(def.water)}>去对应水域钓鱼</button>}
-          {onFarm && ['vegetables', 'eggs', 'milk'].includes(task.template) && <button className="secondary-button" onClick={() => task.template === 'eggs' && !pet.community.facilities.coop.built || task.template === 'milk' && !pet.community.facilities.barn.built ? props.onShop() : onFarm(task.template === 'eggs' ? 'coop' : task.template === 'milk' ? 'barn' : 'field')}>去生产地点</button>}
+          {['vegetables', 'eggs', 'milk'].includes(task.template) && <button className="secondary-button" onClick={props.onShop}>商店补充</button>}
         </div>
         <details className="community-abandon"><summary>放弃这份委托</summary><p>已接取额度不会退还，已消耗的送达物不会返还。</p><button className="text-button" onClick={() => { update(p => cancelCommunityTask(p, task.id)); close(); }}>确认放弃</button></details>
-      </> : <button className="primary-button" disabled={used || accepted.length >= 2 || tasks.length >= 2 || sameKind} onClick={() => { update(p => acceptCommunityTask(p, task.id)); close(); }}>{used ? '今天已接取，明日再来' : sameKind ? '先完成同类在途委托' : accepted.length >= 2 ? '今日已接满 2 单' : tasks.length >= 2 ? '先完成手上的 2 单' : '接下这份委托'}</button>}
+      </> : <button className="primary-button" disabled={used || accepted.length >= 2 || tasks.length >= 2 || sameKind} onClick={() => update(p => acceptCommunityTask(p, task.id))}>{used ? '今天已接取，明日再来' : sameKind ? '先完成同类在途委托' : accepted.length >= 2 ? '今日已接满 2 单' : tasks.length >= 2 ? '先完成手上的 2 单' : '接下这份委托'}</button>}
     </CommunityDetailDialog>;
   };
   return <>
-    <CommunityActivities {...props} />
     <section className="community-noticeboard" aria-label="邻里公告板">
       <header className="community-noticeboard-heading"><div><small>溪畔来信 · 留一点时间给邻居</small><h3>今天，帮一点小忙</h3></div><span><span>今日已接 · 委托 {accepted.length}/2 · 收购 {Number(specialtyUsed)}/1</span><span>进行中 · 委托 {tasks.length}/2 · 收购 {Number(Boolean(pet.community.specialtyOrders.active))}/1</span></span></header>
       <div className="community-pinned-notes">
+        <CommunityActivities {...props} />
         <CommunitySpecialtyOrders {...props} selected={selected} onSelect={setSelected} onClose={close} />
         <CommunityBoardNote summary={warmDone ? '修渠邻居的感谢信' : '给修渠邻居送暖粥'} label={warmDone ? '故事 · 已送达' : '常驻故事'}
           art={<img src={icon('dish_herb_porridge')} alt="" />} tone="pink" onClick={() => setSelected('warm-order')} />

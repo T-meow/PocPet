@@ -1,18 +1,18 @@
 import { recordEarnedHearts } from './achievements';
 import { getEffectiveDailyDateKey } from './gameClock';
 import { addInventoryItem, removeInventoryItem } from './items';
-import { canSpendCompanionTime } from './kitchen';
 import { advancePet } from './petLifecycle';
 import { updatePetSatiety } from './petStats';
 import { projectIds } from './expeditionData';
 import { withExpedition } from './expeditionReturn';
-import { advanceCommunityActivities, getCommunityActivityBoard, getProjectThemeReason } from './communityActivities';
+export { getProjectDelivery, getProjectContributionReason } from './communityActivities';
+import { getProjectDelivery, getProjectContributionReason, advanceCommunityActivities, getCommunityActivityBoard, getProjectThemeReason } from './communityActivities';
 import { communityProjects, getCommunityGiftItems, type ProjectTheme, type CommunityGiftKind } from './communityProjectData';
-import { getProjectTheme, isProjectTheme } from './communityThemes';
+import { isProjectTheme } from './communityThemes';
 import { inventoryItemLimit } from './saveMetadata';
 import { hashString } from './utils';
 import type { ProjectId, CommunityProject } from './expeditionTypes';
-import type { Inventory, PetState } from './petTypes';
+import type { PetState } from './petTypes';
 
 const changeProject = (pet: PetState, id: ProjectId, project: CommunityProject): PetState =>
   withExpedition(pet, { projects: { ...pet.community.expedition.projects, [id]: project } });
@@ -37,20 +37,6 @@ export const startCommunityProject = (pet: PetState, id: ProjectId, theme: Proje
   const next = changeProject(pet, id, { ...pet.community.expedition.projects[id], theme, stage: 0, invitationId });
   return { ...next, community: { ...next.community, activityBoard: { ...board, accepted: true } },
     recentEvent: '已接下社区活动邀请。主题已经记好，跨周也能继续，每一步交付都会保留。' };
-};
-export const getProjectDelivery = (pet: PetState, id: ProjectId): Inventory => {
-  const p = pet.community.expedition.projects[id], data = getProjectTheme(id, p.theme);
-  return p.stage === 0 ? data.supplies : p.stage === 1 ? data.meals : {};
-};
-export const getProjectContributionReason = (pet: PetState, id: ProjectId) => {
-  const p = pet.community.expedition.projects[id];
-  if (pet.timePause) return '时间已冻结，恢复后继续筹备';
-  if (!p.theme || p.reward) return '先接下活动邀请';
-  if (!canSpendCompanionTime(pet) || pet.pomodoro.isRunning) return '等伙伴休息或忙完后，再一起准备';
-  if (Object.entries(getProjectDelivery(pet, id)).some(([item, n]) => (pet.inventory[item] ?? 0) < n)) return '本阶段物资还未备齐，已交付阶段会一直保留';
-  if (p.stage === 2 && (pet.hunger < 4 || pet.energy < 4)) return '举办需要饱食 4、体力 4，请先补充';
-  if (p.completed >= Number.MAX_SAFE_INTEGER) return '活动记录已达上限';
-  return '';
 };
 export const contributeCommunityProject = (pet: PetState, id: ProjectId, invitationId: string, stage: number, now = Date.now()): PetState => {
   if (pet.timePause || !projectIds.includes(id) || ![0, 1].includes(stage)) return pet;

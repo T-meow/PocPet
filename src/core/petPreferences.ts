@@ -7,7 +7,10 @@ export const getPetPreferences = (pet: PetState) => ({
   suppressGoldenAppleUseConfirm: pet.suppressGoldenAppleUseConfirm, pendingReviewNotice: pet.achievements.pendingReviewNotice,
 });
 export const persistPetPreferences = (pet: PetState) => {
-  try { window.localStorage.setItem(keyFor(pet), JSON.stringify(getPetPreferences(pet))); }
+  try {
+    const key = keyFor(pet), raw = JSON.stringify(getPetPreferences(pet));
+    if (window.localStorage.getItem(key) !== raw) window.localStorage.setItem(key, raw);
+  }
   catch { /* Preference failure must not prevent saving game progress. */ }
 };
 export const applyLocalPetPreferences = (pet: PetState): PetState => {

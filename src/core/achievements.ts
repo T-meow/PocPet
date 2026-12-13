@@ -877,9 +877,10 @@ export const evaluateAchievementUnlocks = (pet: PetState, now = Date.now()): Ach
   }
   next = maybeUnlockGoodEnding(next, now);
   const unlockedIds = Object.keys(next.achievements.unlockedAtById).filter((id) => !beforeUnlocked.has(id));
-  if (unlockedIds.length > 1 || pet.achievements.pendingReviewNotice) {
+  if (unlockedIds.length > 1 && !next.achievements.pendingReviewNotice) {
     next = { ...next, achievements: { ...next.achievements, pendingReviewNotice: true } };
   }
+  if (!unlockedIds.length) return { pet: next, unlocked: [] };
   const views = getAchievementViews(next);
   return { pet: next, unlocked: unlockedIds.map((id) => views.find((view) => view.id === id)).filter((view): view is AchievementView => Boolean(view)) };
 };
@@ -1004,8 +1005,11 @@ export const claimAchievementDailyStipendWithResult = (pet: PetState, now = Date
 export const claimAchievementDailyStipend = (pet: PetState, now = Date.now()): PetState =>
   claimAchievementDailyStipendWithResult(pet, now).pet;
 
-export const getAchievementSummary = (pet: PetState, now = Date.now()): AchievementSummary => {
-  const views = getAchievementViews(pet);
+export const hasClaimableAchievementReward = (pet: PetState) => achievementDefinitions.some(
+  definition => pet.achievements.unlockedAtById[definition.id] && getPendingAchievementReward(pet, definition),
+);
+
+export const getAchievementSummary = (pet: PetState, now = Date.now(), views = getAchievementViews(pet)): AchievementSummary => {
   const effects = getAchievementEffects(pet);
   const dailyStipendCoins = effects.dailyStipendCoins;
   const dateKey = getEffectiveDailyDateKey(pet, now);

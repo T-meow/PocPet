@@ -9,6 +9,7 @@ import { getEffectiveDailyDateKey } from '../core/gameClock';
 import { AdventureHall, getAdventureHallVisitors, resolveAdventureCompanion, type AdventureCompanion } from './AdventureCompanions';
 import { AdventureCompanionStatus, AdventureLandscape } from './AdventurePresentation';
 import { AdventureCommissions } from './AdventureCommissions';
+import { AdventureActions } from './AdventureActions';
 import '../styles/adventure-commissions.css';
 
 export const AdventureHome = ({ pet, actor, roster, registry, icons, update, primaryLabel, onPrimary, onMap, onJournal, onTasks, onSupplies, onStarter }: {
@@ -50,7 +51,12 @@ export const AdventureHome = ({ pet, actor, roster, registry, icons, update, pri
       <AdventureLandscape region={region} node={node} label={`${!traveling && !pending && recent ? '最近探索 · ' : ''}${regionNames[region]}`} />
       <div className="exploration-chapter-progress"><div><span>{regionNames[region]}地标</span><strong>{count} / 8</strong></div><div className="exploration-progress-segments" role="progressbar" aria-label={`${regionNames[region]}地标进度`} aria-valuemin={0} aria-valuemax={8} aria-valuenow={count}>{landmarkNodes.map(id => <i key={id} className={completedLandmark(pet.adventure,region,id) ? 'is-complete' : ''} />)}</div><div><small>主线地标 {story.completed} / {story.total}</small><small>章节 {story.chapters} / 5</small></div></div>
       <AdventureCompanionStatus pet={pet} actor={actor} inlineStats />
-      <div className="exploration-departure-actions"><p><Backpack size={18} />{pending ? '仓库装不下的物资会继续保留。' : '带上料理，出门前先整理行囊。'}</p><button className="primary-button" onClick={onPrimary}><Compass size={22} /><span>{!pending && !traveling && unlocked && next ? '准备出发' : primaryLabel}</span><ArrowRight size={20} /></button><button className="secondary-button" onClick={onMap}><Map size={19} />查看地区地图</button><nav className="exploration-home-utilities" aria-label="旅途工具"><button type="button" onClick={onJournal}><BookOpen size={17} />旅行日志</button><button type="button" onClick={onSupplies}><ShoppingBag size={17} />补给商店</button></nav></div>
+      <div className="exploration-departure-actions"><p><Backpack size={18} />{pending ? '仓库装不下的物资会继续保留。' : '带上料理，出门前先整理行囊。'}</p><nav className="exploration-home-utilities" aria-label="旅途工具"><button type="button" onClick={onJournal}><BookOpen size={17} />旅行日志</button><button type="button" onClick={onSupplies}><ShoppingBag size={17} />补给商店</button></nav></div>
+      <AdventureActions>
+        <strong>{pending ? '收获待领取' : traveling ? '探险进行中' : `下一站 · ${nextTitle}`}</strong>
+        {unlocked && <button className="secondary-button" onClick={onMap}><Map size={18} />地区地图</button>}
+        <button className="primary-button" onClick={onPrimary}><Compass size={20} />{!pending && !traveling && unlocked && next ? '准备出发' : primaryLabel}<ArrowRight size={17} /></button>
+      </AdventureActions>
     </aside>
   </div>;
 };

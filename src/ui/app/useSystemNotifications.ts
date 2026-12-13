@@ -16,6 +16,7 @@ export const useSystemNotifications = (options: Options) => {
   const [busy, setBusy] = useState(false);
   const previous = useRef(new Map<string, NotificationPlan>());
   const scope = useRef('');
+  const lastPlan = useRef('');
   const delivered = useRef(new Set<string>());
   const inFlight = useRef(false);
   const running = useRef<Promise<void>>(Promise.resolve());
@@ -30,7 +31,7 @@ export const useSystemNotifications = (options: Options) => {
   useEffect(() => {
     mounted.current = true;
     void inspect();
-    const visible = () => { if (document.visibilityState === 'visible') void inspect(); };
+    const visible = () => { lastPlan.current = ''; if (document.visibilityState === 'visible') void inspect(); };
     document.addEventListener('visibilitychange', visible);
     const unsubscribe = subscribeNotificationClicks(owner, target => latest.current.onOpen(target));
     return () => { mounted.current = false; unsubscribe(); document.removeEventListener('visibilitychange', visible); };
@@ -60,7 +61,11 @@ export const useSystemNotifications = (options: Options) => {
       const due = [...previous.current.values()].map(plan => raw.find(current => current.key === plan.key) ?? plan).filter(plan => enabled && prefs.current.categories[plan.category]
         && !delivered.current.has(plan.key) && isReminderCompleted(pet, plan, now));
       if (android) {
-        const result = await backgroundCall<NativeReminderResult>('syncReminders', { owner: currentOwner, plans: prefs.current.enabled ? [...next.values(), ...due] : [], enabled: enabled && prefs.current.enabled });
+        const payload = { owner: currentOwner, plans: prefs.current.enabled ? [...next.values(), ...due] : [], enabled: enabled && prefs.current.enabled };
+        const signature = JSON.stringify(payload);
+        const result = signature !== lastPlan.current || due.length
+          ? await backgroundCall<NativeReminderResult>('syncReminders', payload) : {};
+        lastPlan.current = signature;
         if (stopped.current || owner() !== currentOwner || latest.current.blocked) return;
         if (!latest.current.pet.timePause) for (const plan of groupDueReminders((result.foreground ?? []).filter(plan => prefs.current.categories[plan.category]))) latest.current.notify(plan.body);
         if ((!result.owner || result.owner === currentOwner) && isNotificationTarget(result.target)) latest.current.onOpen(result.target);
@@ -76,7 +81,9 @@ export const useSystemNotifications = (options: Options) => {
       }
       for (const plan of due) delivered.current.add(plan.key);
       delivered.current = new Set([...delivered.current].slice(-256));
-      try { window.localStorage.setItem(`pocpet.notifications.delivered:${currentOwner}`, JSON.stringify([...delivered.current])); } catch { /* Keep deduplication for this session. */ }
+      if (due.length) {
+        try { window.localStorage.setItem(`pocpet.notifications.delivered:${currentOwner}`, JSON.stringify([...delivered.current])); } catch { /* Keep deduplication for this session. */ }
+      }
       previous.current = next;
     } catch (cause) { setError(cause instanceof Error ? cause.message : '提醒同步失败，请重新开启通知。'); }
     finally {
@@ -89,8 +96,14 @@ export const useSystemNotifications = (options: Options) => {
   syncRef.current = () => { if (!inFlight.current) running.current = synchronize(); };
   useEffect(() => { void syncRef.current(); }, [options.pet, options.blocked, preferences, capabilities]);
   useEffect(() => {
-    const timer = window.setInterval(() => { void syncRef.current(); }, 1000);
-    return () => { window.clearInterval(timer); };
+    const refresh = () => { lastPlan.current = ''; void syncRef.current(); };
+    window.addEventListener('focus', refresh);
+    // Foreground ticks already synchronize plans. Hidden web tabs still need
+    // to check due dates while the simulation is suspended.
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'hidden' && caps.current?.platform !== 'android' && previous.current.size) void syncRef.current();
+    }, 1000);
+    return () => { window.removeEventListener('focus', refresh); window.clearInterval(timer); };
   }, []);
 
   const savePreferences = (next: typeof preferences) => {
@@ -130,7 +143,7 @@ export const useSystemNotifications = (options: Options) => {
       if ((await getBackgroundCapabilities()).platform === 'android') await backgroundCall('syncReminders', { owner: owner(), plans: [], enabled: false });
     } catch (cause) { stopped.current = false; throw cause; }
   };
-  const resume = () => { stopped.current = false; scope.current = ''; syncRef.current(); };
+  const resume = () => { stopped.current = false; scope.current = ''; lastPlan.current = ''; syncRef.current(); };
   return { preferences, capabilities, busy, error, toggle, test, requestExact, clear, resume,
     setCategory: (category: NotificationCategory, enabled: boolean) => savePreferences({ ...preferences, categories: { ...preferences.categories, [category]: enabled } }) };
 };

@@ -8,11 +8,24 @@
 .museum-wallet { flex-wrap: wrap; border: 1px solid #e4d6bf; background: #fff8e9; border-radius: 16px; padding: 10px 16px; }
 .museum-wallet > span { display: inline-flex; align-items: center; margin: 4px 24px 4px 0; font-weight: 700; }
 .museum-wallet img { width: 24px; height: 24px; object-fit: contain; margin-right: 7px; }
-.museum-tabs { display: flex; flex-wrap: wrap; margin: 16px -4px 0; }
-.museum-tabs button { display: flex; align-items: center; justify-content: center; margin: 4px; padding: 12px 15px; border: 1px solid #ddc9aa; border-radius: 12px; background: #fffaf0; color: #70543d; }
+.museum-tabs { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); grid-gap: 6px; margin: 16px 0 18px; }
+.museum-tabs button { display: flex; min-width: 0; align-items: center; justify-content: center; padding: 12px 4px; border: 1px solid #ddc9aa; border-radius: 12px; background: #fffaf0; color: #70543d; }
 .museum-tabs button svg { margin-right: 7px; }
-.museum-tabs button[aria-pressed="true"], .museum-page .is-selected { background: #f0deb0; border-color: #947145; box-shadow: inset 0 0 0 1px #947145; }
-.museum-feedback { min-height: 23px; font-size: 13px; color: #8a735d; }
+.museum-tabs button[aria-pressed="true"], .museum-panel-switch button[aria-pressed="true"] { background: #305b52; border-color: #305b52; color: #fff; }
+.museum-page .is-selected { background: #e2f0e3; border-color: #48785b; box-shadow: inset 0 0 0 1px #48785b; }
+.museum-header h1 { flex: 1; }
+.museum-page h2 { font-size: 20px; }
+.museum-page button, .museum-page select, .museum-page label { min-width: 0; max-width: 100%; overflow-wrap: break-word; }
+.museum-page button { white-space: normal; }
+.museum-page button svg { flex-shrink: 0; }
+.museum-page progress { width: 100%; height: 10px; accent-color: #377660; }
+.museum-overview, .museum-studio { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); grid-gap: 24px; }
+.museum-overview { align-items: center; margin-bottom: 20px; }
+.museum-overview > div, .museum-workbench, .museum-preview { min-width: 0; overflow-wrap: break-word; }
+.museum-overview .museum-scene, .museum-preview .museum-scene, .museum-overview h2 { margin: 0; }
+.museum-overview p { margin: 10px 0; line-height: 1.55; }
+.museum-overview button svg, .museum-quest-actions button svg { margin: 0 5px; }
+.museum-empty { padding: 24px 0; }
 .museum-scene { margin: 0 0 16px; }
 .museum-scene-canvas { position: relative; height: 0; padding-top: 56.25%; overflow: hidden; border-radius: 16px; background: #eadbc0; }
 .museum-scene-content { position: absolute; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; border-radius: inherit; background: #eadbc0; }
@@ -32,7 +45,10 @@
 .museum-section-heading span, .museum-section-heading time { font-size: 13px; }
 .museum-hall-grid, .museum-theme-grid, .museum-quest-grid, .museum-exhibit-grid, .museum-records, .museum-scale-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-gap: 16px; margin-bottom: 18px; }
 .museum-hall-card { border: 1px solid #e0cdb1; padding: 0; overflow: hidden; border-radius: 18px; background: #fffaf0; color: inherit; text-align: left; }
-.museum-hall-card > img { width: 100%; height: auto; display: block; }
+.museum-hall-card { display: grid; grid-template-columns: 34% minmax(0,1fr); align-items: stretch; }
+.museum-hall-card > img { width: 100%; height: 100%; object-fit: cover; min-height: 104px; display: block; }
+.museum-hall-card .museum-hall-copy { align-self: center; }
+.museum-hall-copy small { font-size: 13px; }
 .museum-hall-copy { display: block; padding: 14px; }
 .museum-hall-copy strong { display: flex; justify-content: space-between; font-size: 18px; }
 .museum-hall-copy > span, .museum-hall-copy > small { display: block; margin-top: 7px; }
@@ -54,19 +70,62 @@
 .museum-quest-heading h3 { margin: 5px 0; }
 .museum-quest ul { list-style: none; padding: 0; }
 .museum-quest li { display: flex; justify-content: space-between; margin: 8px 0; }
-.museum-quest li strong { white-space: nowrap; margin-left: 12px; }
+.museum-quest li strong { display: inline-flex; align-items: center; white-space: nowrap; margin-left: 12px; }
+.museum-quest li strong svg { margin-right: 5px; }
+.museum-quest, .museum-theme { display: flex; flex-direction: column; margin-bottom: 0; }
+.museum-quest > button, .museum-quest-actions, .museum-theme > button { margin-top: auto; }
+.museum-quest .museum-quest-heading { margin-bottom: 8px; }
+.museum-quest-heading > div { min-width: 0; }
 .museum-quest-actions > div, .museum-quest-actions > button { margin-top: 8px; }
 .museum-quest-actions small { display: block; margin-top: 5px; }
 .museum-quest-actions button { width: 100%; }
 .museum-goals { list-style: none; padding: 0; }
 .museum-goals li { display: flex; align-items: center; padding: 7px 0; }
 .museum-goals svg { margin-right: 8px; flex-shrink: 0; }
-.museum-scale-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 0; }
+.museum-scale-grid { grid-template-columns: minmax(0, 1fr); margin-bottom: 0; }
 .museum-scale-grid button { padding: 16px 10px; border: 1px solid #d8c3a1; border-radius: 12px; background: #fffdf5; color: inherit; }
 .museum-scale-grid span, .museum-scale-grid small { display: block; margin-top: 8px; }
-.museum-menu, .museum-appearance { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-gap: 16px; margin-top: 16px; }
-.museum-host { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; }
-.museum-host button { margin-top: 12px; }
+.museum-appearance { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-gap: 16px; margin-top: 16px; }
+.museum-page .museum-section-heading > select { width: auto; margin: 0 0 6px; }
+.museum-filters { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-gap: 10px; margin-bottom: 14px; }
+.museum-filters select, .museum-filters input { font-size: 15px; }
+.museum-mastery { display: flex; align-items: center; flex-wrap: wrap; padding: 14px 0; border-bottom: 1px solid #d9cdb5; }
+.museum-mastery > svg { color: #af7922; margin-right: 10px; }
+.museum-mastery h2 { margin: 0 0 4px; }
+.museum-mastery > div { flex: 1 1 180px; }
+.museum-mastery progress { flex: 1 1 190px; margin: 10px 0; }
+.museum-theme-title { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.museum-theme-title h3 { margin: 0; }
+.museum-theme-title span { display: flex; color: #b57b1e; }
+.museum-studio { align-items: start; }
+.museum-preview { position: sticky; top: 12px; }
+.museum-goals { margin: 12px 0; }
+.museum-goals li { line-height: 1.45; }
+.museum-goals li.is-ready { color: #2b7351; font-weight: 700; }
+.museum-panel-switch { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); grid-gap: 5px; margin-bottom: 12px; }
+.museum-panel-switch button, .museum-selection button { padding: 9px 4px; font-size: 14px; min-height: 42px; border: 1px solid #d6c8b4; border-radius: 8px; color: #624a37; background: #fffaf0; }
+.museum-selection { display: flex; flex-wrap: wrap; }
+.museum-selection button { display: inline-flex; align-items: center; padding: 6px 9px; margin: 0 5px 5px 0; min-height: 36px; color: #305b52; background: #eef5ec; }
+.museum-selection button svg { margin-left: 5px; }
+.museum-workbench .museum-exhibit-grid { margin: 12px 0; grid-gap: 10px; }
+.museum-workbench .museum-exhibit { position: relative; overflow-wrap: anywhere; }
+.museum-workbench .museum-exhibit strong { max-width: 100%; }
+.museum-workbench .museum-exhibit img { width: 56px; height: 56px; }
+.museum-workbench .museum-exhibit.is-selected::after { content: '✓'; position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; line-height: 22px; border-radius: 50%; color: #fff; background: #305b52; }
+.museum-dish-selection > div { display: flex; align-items: center; padding: 8px 0; border-bottom: 1px solid #dfd6c5; margin-bottom: 6px; }
+.museum-dish-selection img { width: 38px; height: 38px; object-fit: contain; margin-right: 8px; }
+.museum-dish-selection > div > div { flex: 1; min-width: 0; overflow-wrap: break-word; }
+.museum-dish-selection small { display: block; margin-top: 3px; }
+.museum-dish-selection button { flex: none; margin-left: 6px; }
+.museum-dish-selection .secondary-button { padding: 8px; }
+.museum-workbench .museum-stock { flex-direction: row; align-items: center; min-height: 36px; }
+.museum-stock input { width: 19px; height: 19px; margin: 0 8px 0 0; accent-color: #305b52; }
+.museum-host { position: sticky; bottom: 0; z-index: 4; background: #fffdf7; border-top: 1px solid #cbb593; padding: 12px 14px; padding-bottom: calc(12px + var(--safe-bottom, 0px)); margin-top: 16px; display: flex; align-items: center; justify-content: space-between; }
+.museum-host > div { min-width: 0; overflow-wrap: break-word; }
+.museum-host span, .museum-host small { display: block; font-size: 13px; margin-top: 4px; }
+.museum-host small { color: #95532e; }
+.museum-host button { flex-shrink: 0; margin-left: 8px; }
+.museum-workbench button, .museum-workbench select { scroll-margin-bottom: 138px; }
 .museum-guest img { width: 42px; height: 42px; object-fit: contain; margin-right: 10px; }
 .museum-guest svg { margin-right: 10px; }
 .museum-card blockquote { margin: 14px 0; padding: 12px; background: #f2e7d1; border-radius: 12px; line-height: 1.7; }
@@ -100,17 +159,41 @@
 .museum-delivery-select { display: flex; flex-direction: column; margin: 12px 0; }
 .museum-delivery-select select { width: 100%; min-width: 0; padding: 10px; margin-top: 6px; border: 1px solid #cbb593; border-radius: 9px; background: #fffdf7; color: #634a36; font: inherit; }
 @supports (height: 100dvh) { .dialog-shell.exploration-sheet.museum-dialog { max-height: calc(100dvh - 40px); } }
+@media (max-width: 860px) {
+  .museum-studio { grid-template-columns: minmax(0, 1fr); grid-gap: 12px; }
+  .museum-preview { position: static; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; grid-gap: 14px; }
+  .museum-preview .museum-goals { margin: 0; font-size: 14px; }
+  .museum-hall-grid { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-width: 620px) {
-  .museum-page { padding: 12px; }
+  .museum-page { padding: 0; }
   .museum-header h1 { font-size: 22px; }
   .museum-hall-grid, .museum-theme-grid, .museum-quest-grid, .museum-records, .museum-menu, .museum-appearance { grid-template-columns: minmax(0, 1fr); }
   .museum-exhibit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-gap: 10px; }
   .museum-scale-grid { grid-template-columns: minmax(0, 1fr); grid-gap: 8px; }
-  .museum-tabs button { flex: 1 0 27%; padding: 10px 6px; font-size: 13px; }
+  .museum-tabs { grid-gap: 4px; margin: 10px 0; }
+  .museum-tabs button { flex-direction: column; padding: 8px 2px; font-size: 13px; border-radius: 8px; }
+  .museum-tabs button svg { margin: 0 0 4px; }
+  .museum-wallet { padding: 5px 10px; font-size: 14px; justify-content: space-between; }
+  .museum-wallet > span { margin-right: 4px; }
+  .museum-wallet img { width: 20px; height: 20px; margin-right: 4px; }
+  .museum-overview { grid-template-columns: minmax(0, 1fr); grid-gap: 12px; }
+  .museum-overview > div > button { width: 100%; }
+  .museum-section-heading h2, .museum-overview h2 { font-size: 18px; }
+  .museum-preview { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); grid-gap: 10px; }
+  .museum-preview .museum-goals li { font-size: 13px; padding: 4px 0; }
+  .museum-host { padding: 10px 8px; padding-bottom: calc(10px + var(--safe-bottom, 0px)); font-size: 14px; }
+  .museum-host button { font-size: 14px; padding: 10px; }
+  .museum-funding { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); grid-gap: 8px; }
+  .museum-funding > * { min-width: 0; margin: 0; white-space: normal; }
+  .museum-funding label { max-width: none; }
   .museum-card { padding: 14px; }
   .dialog-shell.exploration-sheet.museum-dialog { width: calc(100% - 16px); height: calc(100vh - 24px); height: calc(var(--viewport-height, 100vh) - 24px); max-height: calc(100vh - 24px); }
   .dialog-shell.exploration-sheet.museum-confirm-dialog { height: auto; }
   .museum-dialog > header, .museum-dialog > footer, .museum-dialog > .exploration-sheet-view > header, .museum-dialog > .exploration-sheet-view > footer { padding: 12px; }
   .museum-dialog footer > * { margin: 4px; }
   .museum-dialog-body { padding: 12px; }
+}
+@media (max-height: 520px) {
+  .museum-preview, .museum-host { position: static; }
 }

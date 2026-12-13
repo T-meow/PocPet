@@ -16,7 +16,7 @@ import {
   hasAuthorFollowGiftCloudMarker,
   restoreCloudSave,
   uploadCloudSave,
-  writeAuthorFollowGiftCloudMarker,
+  settleAuthorGift,
   type CloudSaveManifestV1,
   type RestoredCloudSave,
 } from '../../core/cloudSave';
@@ -56,6 +56,8 @@ interface UseToyIntegrationOptions {
   petRef: MutableRefObject<PetState>;
   activeMod: ActivePetMod | null;
   setPet: Dispatch<SetStateAction<PetState>>;
+  saveAction: (next: PetState, mode: 'event') => PetState | undefined;
+  blocked: boolean;
   commitPet: (next: PetState) => PetState;
   onMessage: (message: string) => void;
   onAuthorReward: (tickets: number) => void;
@@ -82,7 +84,7 @@ export const useToyIntegration = ({
   pet,
   petRef,
   activeMod,
-  setPet,
+  setPet, saveAction, blocked,
   commitPet,
   onMessage,
   onAuthorReward,
@@ -100,12 +102,12 @@ export const useToyIntegration = ({
   const [shareDetails, setShareDetails] = useState<{ base64?: string; url: string }>();
   const reminderPromptedThisSessionRef = useRef(false);
   const authorVerificationRef = useRef(false);
-  const authorVerificationAttemptedRef = useRef(false);
+  const mounted = useRef(false);
   const shareCapabilitiesRef = useRef({ ready: false, appShare: false, qrCode: false });
   const activeModRef = useRef(activeMod);
-  const callbacksRef = useRef({ commitPet, onMessage, onAuthorReward });
+  const callbacksRef = useRef({ commitPet, onMessage, onAuthorReward, saveAction, blocked });
   activeModRef.current = activeMod;
-  callbacksRef.current = { commitPet, onMessage, onAuthorReward };
+  callbacksRef.current = { commitPet, onMessage, onAuthorReward, saveAction, blocked };
 
   const setPreferences = (next: CloudReminderPreferencesV1) => {
     setPreferencesState(next);
@@ -240,84 +242,86 @@ export const useToyIntegration = ({
     setReminderPromptVisible(false);
   };
 
-  const verifyPendingAuthorFollow = async () => {
-    if (!requiresAuthorFollowVerification()) return;
-    if (!readPendingAuthorFollow() || authorVerificationRef.current || authorVerificationAttemptedRef.current) return;
+  const deliver = (owner: string, grant: boolean) => {
+    const current = petRef.current, api = callbacksRef.current;
+    if (!mounted.current || api.blocked || current.timePause || current.saveMetadata.id !== owner) return false;
+    if (current.claimedRewardIds.includes(authorFollowGiftRewardId)) return true;
+    if (grant && current.goldenAppleGacha.tickets + authorFollowGiftTickets > 9999) {
+      api.onMessage('抽奖券空间不足，留出 10 张空位后再领取。');
+      return false;
+    }
+    const result = claimAuthorFollowGift(current, grant);
+    const saved = api.saveAction(api.commitPet(result.pet), 'event');
+    if (!saved?.claimedRewardIds.includes(authorFollowGiftRewardId)) return false;
+    const tickets = saved.goldenAppleGacha.tickets - current.goldenAppleGacha.tickets;
+    if (tickets > 0) {
+      api.onAuthorReward(tickets);
+      api.onMessage(t(requiresAuthorFollowVerification() ? 'ui.settings.author.claimed' : 'ui.settings.author.visitClaimed', { count: tickets }));
+    }
+    return true;
+  };
+
+  const verifyPendingAuthorFollow = async (recover = false) => {
+    const pending = readPendingAuthorFollow();
+    if (!requiresAuthorFollowVerification() || (!recover && !pending) || authorVerificationRef.current || callbacksRef.current.blocked) return;
     const sdk = getToySdk();
     if (!sdk) return;
+    const owner = petRef.current.saveMetadata.id;
     authorVerificationRef.current = true;
-    authorVerificationAttemptedRef.current = true;
     try {
-      const [hasRelation, hasCloud] = await Promise.all([
-        supportsToyAbility('getAuthorRelation', sdk),
-        supportsToyCloudStorage(sdk),
-      ]);
-      if (!hasRelation || !hasCloud) return;
-      const following = readAuthorFollowing(await sdk.getAuthorRelation());
-      if (following === undefined) return;
-      if (!following) {
-        writePendingAuthorFollow(false);
-        callbacksRef.current.onMessage(t('ui.settings.author.followNotFound'));
+      if (!await supportsToyCloudStorage(sdk)) return;
+      const commit = (grant: boolean) => deliver(owner, grant);
+      let outcome = await settleAuthorGift(sdk, owner, false, commit);
+      if (outcome === 'unverified' && pending && await supportsToyAbility('getAuthorRelation', sdk)) {
+        const following = readAuthorFollowing(await sdk.getAuthorRelation());
+        if (following === undefined) return;
+        if (!following) {
+          writePendingAuthorFollow(false);
+          callbacksRef.current.onMessage(t('ui.settings.author.followNotFound'));
+          return;
+        }
+        if (!mounted.current || owner !== petRef.current.saveMetadata.id) return;
+        outcome = await settleAuthorGift(sdk, owner, true, commit);
+      }
+      if (!mounted.current || owner !== petRef.current.saveMetadata.id) return;
+      if (outcome === 'other') {
+        if (pending) callbacksRef.current.onMessage('另一份存档尚有待领取的关注礼，请先切回原存档。');
         return;
       }
-
-      const alreadyClaimed = await hasAuthorFollowGiftCloudMarker(sdk);
-      if (!alreadyClaimed) await writeAuthorFollowGiftCloudMarker(sdk);
+      if (outcome === 'retry') { writePendingAuthorFollow(true); return; }
+      if (outcome === 'unverified') return;
       setCloudGiftClaimed(true);
       writePendingAuthorFollow(false);
-      setPet((current) => {
-        const result = claimAuthorFollowGift(current, !alreadyClaimed);
-        if (result.claimed && !alreadyClaimed) {
-          callbacksRef.current.onAuthorReward(authorFollowGiftTickets);
-        }
-        return result.claimed ? callbacksRef.current.commitPet(result.pet) : current;
-      });
-      callbacksRef.current.onMessage(t(alreadyClaimed
-        ? 'ui.settings.author.claimSynced'
-        : 'ui.settings.author.claimed', { count: authorFollowGiftTickets }));
+      if (pending && outcome === 'synced') callbacksRef.current.onMessage(t('ui.settings.author.claimSynced'));
     } catch (error) {
-      callbacksRef.current.onMessage(error instanceof Error ? error.message : t('ui.settings.author.verifyFailed'));
-    } finally {
-      authorVerificationRef.current = false;
-    }
+      if (pending) callbacksRef.current.onMessage(error instanceof Error ? error.message : t('ui.settings.author.verifyFailed'));
+    } finally { authorVerificationRef.current = false; }
   };
 
   useEffect(() => {
+    mounted.current = true;
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') void verifyPendingAuthorFollow();
     };
-    void verifyPendingAuthorFollow();
+    if (!blocked && !pet.timePause) void verifyPendingAuthorFollow(true);
     document.addEventListener('visibilitychange', handleVisibility);
     window.addEventListener('focus', handleVisibility);
     return () => {
+      mounted.current = false;
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('focus', handleVisibility);
     };
-  }, []);
+  }, [pet.saveMetadata.id, blocked, Boolean(pet.timePause)]);
 
   const handleOpenAuthorSpace = async () => {
+    const owner = petRef.current.saveMetadata.id;
     const needsFollow = requiresAuthorFollowVerification();
     if (needsFollow) {
-      authorVerificationAttemptedRef.current = false;
       writePendingAuthorFollow(true);
     }
     try {
       await openAuthorSpace();
-      if (!needsFollow) {
-        let notified = false;
-        setPet((current) => {
-          const result = claimAuthorFollowGift(current);
-          if (!result.claimed) return current;
-          const tickets = result.pet.goldenAppleGacha.tickets - current.goldenAppleGacha.tickets;
-          const message = t('ui.settings.author.visitClaimed', { count: tickets });
-          if (!notified) {
-            notified = true;
-            if (tickets > 0) callbacksRef.current.onAuthorReward(tickets);
-            callbacksRef.current.onMessage(message);
-          }
-          return callbacksRef.current.commitPet({ ...result.pet, recentEvent: message });
-        });
-      }
+      if (!needsFollow) deliver(owner, true);
     } catch (error) {
       if (needsFollow) writePendingAuthorFollow(false);
       onMessage(error instanceof Error ? error.message : t('ui.settings.author.openFailed'));

@@ -7,8 +7,8 @@ export interface AlbumPosterData {
   metrics: { label: string; value: string; tone: string }[];
   notes: string[];
 }
-export const isAlbumArtworkUnlocked = (pet: PetState, achievement: AchievementView) =>
-  Boolean(achievement.unlocked && achievement.reward.cgId && pet.achievements.unlockedCgIds.includes(achievement.reward.cgId));
+export const isAlbumArtworkUnlocked = (pet: PetState, achievement: Pick<AchievementView, 'id' | 'reward'>) =>
+  Boolean(pet.achievements.unlockedAtById[achievement.id] && achievement.reward.cgId && pet.achievements.unlockedCgIds.includes(achievement.reward.cgId));
 const metric = (label: string, value: number, tone: string) => ({ label, value: Math.max(0, Math.round(value)).toLocaleString(), tone });
 export const createAlbumData = (pet: PetState): AlbumPosterData => {
   const counters = pet.achievements.counters;

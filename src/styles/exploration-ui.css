@@ -218,8 +218,6 @@
 .exploration-packed-items strong { display: block; font-size: 14px; font-weight: 500; color: #667a59; }
 .exploration-packed-items span { position: absolute; top: 10px; right: 12px; padding: 3px 6px; font-size: 12px; background: #e6ebd9; border-radius: 12px; color: #71855f; }
 .exploration-packed-items small { display: block; margin-top: 6px; color: #929d84; }
-.exploration-packed-items .exploration-pack-placeholder { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; flex-direction: column; padding: 26px; color: #889b6e; }
-.exploration-pack-placeholder > svg { margin-bottom: 12px; }
 .exploration-ready-tools { padding-top: 18px; margin-top: 20px; border-top: 1px solid #dde2d1; }
 .exploration-ready-tools > div:not(.exploration-section-heading) { display: flex; align-items: center; margin-bottom: 8px; padding: 6px 12px; border-radius: 12px; background: #f3f3e7; }
 .exploration-ready-tools img { width: 38px; height: 38px; object-fit: contain; margin-right: 16px; }
@@ -402,7 +400,6 @@
 .exploration-idle-supplies .exploration-packed-items img { grid-column: 1; grid-row: 1 / 3; width: 65px; height: 67px; margin: 0; }
 .exploration-idle-supplies .exploration-packed-items strong { grid-column: 2; grid-row: 1; align-self: end; padding-right: 20px; }
 .exploration-idle-supplies .exploration-packed-items small { grid-column: 2; grid-row: 2; }
-.exploration-idle-supplies .exploration-pack-placeholder { display: flex !important; }
 .exploration-idle-supplies .exploration-section-heading { margin-bottom: 14px; }
 .exploration-idle-supplies .exploration-pack-summary h3 { font-size: 16px; }
 .exploration-idle-supplies .exploration-pack-summary > button, .exploration-idle-supplies > button { width: 100%; }
@@ -688,5 +685,99 @@
   .preparation-inventory--dialog .exploration-pack-source { grid-column: 1; grid-row: 1; }
   .exploration-sheet .preparation-inventory--dialog .adventure-pack-tabs { grid-column: 2; grid-row: 1; }
   .exploration-sheet .preparation-inventory--dialog .adventure-pack-columns { grid-column: 1 / 3; grid-row: 2; }
+}
+/* Keep primary actions in their own grid row, outside the scrolling travel log. */
+.exploration-app { grid-template-rows: auto minmax(0,1fr) auto; }
+.exploration-app .exploration-rail { grid-row: 1 / 4; overflow-y: auto; }
+.exploration-action-slot { grid-column: 2; grid-row: 3; min-width: 0; }
+.exploration-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 12px 32px;
+  border-top: 1px solid #d8dfcf;
+  background: #fffcf4;
+  color: #324d40;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.exploration-actions > strong,
+.exploration-departure-info,
+.exploration-live-stats { min-width: 0; margin-right: auto; overflow-wrap: break-word; }
+.exploration-app .exploration-actions > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  min-width: 0;
+  margin: 0 0 0 12px;
+  padding: 10px 18px;
+  min-height: 46px;
+  border-radius: 12px;
+  font-size: 15px;
+  line-height: 1.4;
+  white-space: normal;
+  gap: 0;
+}
+.exploration-actions button > svg:first-child { margin-right: 7px; }
+.exploration-actions button > svg:last-child:not(:first-child) { margin-left: 7px; }
+.exploration-actions .exploration-departure-info,
+.exploration-departure-info span,
+.exploration-live-stats,
+.exploration-live-stats > span { display: flex; align-items: center; }
+.exploration-actions .exploration-departure-info { flex-wrap: wrap; }
+.exploration-departure-info strong { margin-right: 14px; }
+.exploration-departure-info small { color: #8c4d2f; font-size: 13px; }
+.exploration-departure-info span { font-size: 14px; font-weight: 600; }
+.exploration-departure-info span svg,
+.exploration-live-stats svg { margin-right: 4px; }
+.exploration-departure-info span svg:not(:first-child) { margin-left: 10px; color: #bb4f65; }
+.exploration-live-stats { flex-wrap: wrap; font-weight: 700; }
+.exploration-live-stats span + span { margin-left: 16px; }
+.exploration-live-stats span:first-child svg { color: #a36a2f; }
+.exploration-live-stats span:last-child svg { color: #bb4f65; }
+.exploration-journey .adventure-choices:focus-visible { outline: 2px solid #819a6d; outline-offset: 4px; }
+
+@media (max-width: 1023px) {
+  .exploration-app { grid-template-rows: auto minmax(0,1fr) auto auto; }
+  .exploration-action-slot { grid-column: 1; }
+  .exploration-app .exploration-rail { grid-row: 4; }
+  .exploration-actions { padding: 9px 16px; }
+}
+@media (max-width: 650px) {
+  .exploration-actions { padding: 8px 10px; font-size: 13px; }
+  .exploration-app .exploration-actions > button { margin-left: 6px; min-height: 44px; padding: 8px 11px; font-size: 14px; }
+  .exploration-actions button > svg:first-child { margin-right: 4px; }
+  .exploration-actions button > svg:last-child:not(:first-child) { display: none; }
+  .exploration-actions > strong { font-size: 13px; }
+  .exploration-actions .exploration-departure-info { display: block; }
+  .exploration-departure-info span { margin-top: 3px; font-size: 12px; }
+  .exploration-departure-info small { display: block; font-size: 12px; }
+  .exploration-departure-info + button { flex-shrink: 0; }
+  .exploration-live-stats span + span { margin-left: 8px; }
+  .exploration-live-stats svg { margin-right: 2px; width: 14px; }
+  .exploration-pack-summary > .secondary-button { width: 100%; min-height: 44px; }
+  .exploration-prep-main .exploration-packed-items { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-gap: 10px; margin: 12px 0 0; }
+  .exploration-prep-main .exploration-packed-items > div { min-height: 0; padding: 22px 6px 10px; }
+  .exploration-prep-main .exploration-packed-items img { width: 52px; height: 48px; margin-bottom: 6px; }
+  .exploration-prep-main .exploration-packed-items strong { overflow-wrap: break-word; }
+  .exploration-journey-hero > .exploration-landscape { height: 144px; }
+  .exploration-journey-hero .exploration-stage-steps { padding: 0 0 12px; }
+  .exploration-journey-hero .exploration-stage-steps > li { flex-basis: 78px; }
+  .exploration-app .exploration-current-event { padding: 14px 16px; }
+  .exploration-journey .adventure-choices { grid-row-gap: 12px; }
+}
+@media (max-width: 400px) {
+  .exploration-app .exploration-actions > button { padding: 7px 9px; font-size: 13px; }
+  .exploration-app[data-screen="home"] .exploration-actions > strong { display: none; }
+  .exploration-app[data-screen="home"] .exploration-actions > button,
+  .exploration-app[data-screen="receipt"] .exploration-actions > button { flex: 1 1 auto; }
+  .exploration-app[data-screen="journey"] .exploration-actions > .primary-button svg { display: none; }
+  .exploration-live-stats { font-size: 12px; }
+}
+@media (max-height: 600px) {
+  .exploration-actions { padding-top: 4px; padding-bottom: 4px; }
+  .exploration-app .exploration-actions > button { min-height: 38px; padding-top: 5px; padding-bottom: 5px; }
+  .exploration-journey-hero > .exploration-landscape { height: 110px; }
 }
 @media (prefers-reduced-motion: reduce) { .exploration-app *, .exploration-sheet * { scroll-behavior: auto; transition: none; animation: none; } }

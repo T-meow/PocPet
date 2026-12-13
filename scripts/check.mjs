@@ -2842,9 +2842,9 @@ async function verifySavesAndErrors() {
     await check('纪念馆筹款、短回访、策展扣费与周记录存档防重', async () => {
       const { investMuseumHall, withdrawMuseumHall, completeMuseumHallStage, acceptMuseumQuest } = await import('../src/core/museum.ts');
       const { beginMuseumCuration, editMuseumCuration, hostMuseumCuration, advanceMuseumWeek, findMuseumSolution } = await import('../src/core/museumCuration.ts');
-      const { getMuseumExhibits } = await import('../src/core/museumState.ts');
+      const { getMuseumExhibits, getMasteredThemes, museumTitle } = await import('../src/core/museumState.ts');
       const { advanceMuseumVisit } = await import('../src/core/museumJourney.ts');
-      const { museumVisits, getMuseumStageCost } = await import('../src/core/museumData.ts');
+      const { museumVisits, getMuseumStageCost, museumThemeIds } = await import('../src/core/museumData.ts');
       const { startAdventure, returnFromAdventure, claimAdventureResult } = await import('../src/core/adventure.ts');
       const { mapRegions, landmarkNodes, landmarkId } = await import('../src/core/landmarkProgress.ts');
       const { reconcilePetClock, shiftPetRuntimeTimestamps } = await import('../src/core/gameClock.ts');
@@ -2856,6 +2856,14 @@ async function verifySavesAndErrors() {
         community: { ...pet.community, herbDiscovered: true }, kitchen: { ...pet.kitchen, equipment: ['pan', 'mix', 'blender', 'oven'] },
         inventory: { ...pet.inventory, golden_apple: 100, community_wood: 10, community_stone: 10, valley_mushroom: 8, creek_herb: 8, dish_mushroom_rice: 20, dish_herb_porridge: 20, creek_aquamarine: 3 } });
       assert.equal(state.museum.appearance.crown, true, 'existing legacy levels unlock their cosmetics');
+      const panorama = { ...state.museum.appearance, title: 'panorama' };
+      const best = Object.fromEntries(museumThemeIds.map(theme => [theme, { rating: 3, exhibits: [], dishes: [] }]));
+      const archived = reload({ ...state, museum: { ...state.museum, best } });
+      assert.deepEqual(getMasteredThemes(archived.museum), museumThemeIds, 'past best scores count without recent album entries');
+      const decorated = reload({ ...archived, museum: { ...archived.museum, appearance: panorama } });
+      assert.equal(museumTitle(decorated), '全景策展人');
+      const unfinished = reload({ ...decorated, museum: { ...decorated.museum, best: { ...best, five: { ...best.five, rating: 2 } } } });
+      assert.equal(unfinished.museum.appearance.title, 'default', 'a repeated exhibition cannot replace a missing three-star theme');
       const startCoins = state.coins;
       state = reload(investMuseumHall(state, 'valley', 0, 1000, 0));
       assert.equal(investMuseumHall(state, 'valley', 0, 1000, 0), state, 'retrying a funding request does not charge twice');
@@ -3208,12 +3216,65 @@ async function verifySavesAndErrors() {
       assert.equal(disk.loadPet(now, quiet).persistenceError, 'upgradeBackup');
       assert.throws(() => disk.savePet(pet), /upgrade-backup-blocked/);
       assert.equal(storage.getItem(primary), text);
+      assert.equal(disk.retryUpgradeBackup(), true);
+      assert.equal(storage.getItem(disk.upgradeStorageKey), text);
+      disk.savePet(pet);
       reset(text); storage.setItem(disk.migrationLedgerStorageKey, '{broken');
       disk.savePet({ ...pet, coins: 321 });
       assert.equal(parseSaveFileText(storage.getItem(primary), now).pet.coins, 321);
       assert.equal(storage.getItem(disk.migrationLedgerStorageKey), '{broken');
     });
 
+    await check('升级副本轮换隔离不同周目和损坏存档，兼容无 allSettled 的环境', async () => {
+      reset();
+      storage.setItem(primary, text);
+      const key = i => 'pocpet.pet.v1.pre-upgrade.1.9.' + i;
+      for (let i = 1; i <= 5; i++) storage.setItem(key(i), createSaveFileText(pet, null, now - i * 1000));
+      storage.setItem(key(6), '{broken');
+      storage.setItem(key(7), createSaveFileText(createDefaultPet(now - 100), null, now - 10));
+      storage.setItem(key(8), createSaveFileText(pet, null, now + 2000));
+      assert.equal(disk.loadPet(now, quiet).status, 'ok');
+      assert.deepEqual([1,2,3,4,5,6,7,8].filter(i => storage.getItem(key(i))), [1,2,6,7,8]);
+      const original = Promise.allSettled;
+      try {
+        Promise.allSettled = undefined;
+        const { candidates } = await recovery.collectRecoveryCandidates();
+        assert.ok(candidates.some(x => x.id === key(8)));
+      } finally { Promise.allSettled = original; }
+      reset(text);
+    });
+    await check('在线空闲检查点与时间推进一致，奖励变化禁止延迟存档', async () => {
+      const { advanceSessionTick, advancePet } = await import('../src/core/petLifecycle.ts');
+      const { canDeferTick } = await import('../src/ui/app/sessionCheckpoint.ts');
+      let live = pet, full = pet, last = now, writes = 0;
+      for (let i = 1; i <= 60; i++) {
+        const at = now + i * 1000, next = advanceSessionTick(live, at, quiet);
+        if (!canDeferTick(live, next, at - last)) { last = at; writes++; }
+        full = advancePet(full, at, quiet);
+        live = next;
+      }
+      assert.equal(writes, 6);
+      assert.equal(live.inventory, pet.inventory);
+      assert.equal(canDeferTick(live, { ...live, coins: live.coins + 1 }, 500), false);
+      assert.deepEqual(JSON.parse(createSaveFileText(live)), JSON.parse(createSaveFileText(full)));
+    });
+    await check('关注礼保存失败、云端确认中断及恢复后不重复发放', async () => {
+      const { settleAuthorGift, authorFollowGiftCloudKey: key } = cloudModule;
+      const { claimAuthorFollowGift } = await import('../src/core/goldenAppleGacha.ts');
+      let marker, paid = pet, fail = true;
+      const cloud = { getCloudStorage: async () => ({ [key]: marker }), setCloudStorage: async value => {
+        if (value[key] === '1' && fail) throw new Error('interrupted');
+        marker = value[key];
+      } };
+      const deliver = grant => { paid = claimAuthorFollowGift(paid, grant).pet; return true; };
+      assert.equal(await settleAuthorGift(cloud, 'A', true, () => false), 'retry');
+      assert.equal(await settleAuthorGift(cloud, 'B', false, deliver), 'other');
+      await assert.rejects(settleAuthorGift(cloud, 'A', false, deliver), /interrupted/);
+      fail = false;
+      assert.equal(await settleAuthorGift(cloud, 'A', false, deliver), 'paid');
+      assert.equal(await settleAuthorGift(cloud, 'A', true, deliver), 'synced');
+      assert.equal(paid.goldenAppleGacha.tickets, pet.goldenAppleGacha.tickets + 10);
+    });
     await check('行程随机种子、规则版本、分享奖励及冻结时间保存', async () => {
       const { startAdventure, advanceAdventure, returnFromAdventure } = await import('../src/core/adventure.ts');
       const { getLandmarkSteps } = await import('../src/core/landmarkData.ts');

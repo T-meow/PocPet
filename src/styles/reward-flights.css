@@ -1,0 +1,129 @@
+.reward-flights {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1500;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.reward-flight,
+.reward-flight-dock {
+  position: absolute;
+  color: #256449;
+  --tint: #ddf8e6;
+  --spark: #61d4a2;
+}
+.reward-flight--coins { color: #795110; --tint: #fff0b8; --spark: #ffbb25; }
+.reward-flight--hearts { color: #a73660; --tint: #ffe4ed; --spark: #ff73a0; }
+.reward-flight--tickets { color: #3758a3; --tint: #e1edff; --spark: #85acff; }
+
+.reward-flight strong,
+.reward-flight-dock {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  border: 2px solid #fff;
+  border-radius: 20px;
+  box-shadow: 0 3px 10px rgba(37, 51, 74, .2);
+}
+.reward-flight strong {
+  left: -41px;
+  top: -17px;
+  width: 82px;
+  height: 34px;
+  padding-left: 25px;
+  background: var(--tint, #fff);
+  font-size: 14px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  animation: reward-count 900ms ease-out var(--delay) both;
+}
+.reward-flight-icon {
+  position: absolute;
+  top: -12px;
+  left: -12px;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: translateX(-24px);
+  animation: reward-travel 1150ms ease-in-out var(--delay) both;
+}
+.reward-flight-icon img, .reward-flight-dock img { width: 24px; height: 24px; object-fit: contain; image-rendering: pixelated; }
+.reward-flight--hearts .reward-flight-icon { color: #e34d82; }
+.reward-flight-glint {
+  position: absolute;
+  left: -13px;
+  top: -13px;
+  color: var(--spark);
+  opacity: 0;
+  animation: reward-glint 1150ms ease-out var(--delay) both;
+}
+.reward-flight-dock {
+  margin: -20px 0 0 -20px;
+  width: 40px;
+  height: 40px;
+  background: var(--tint, #fff);
+  animation: reward-dock 1450ms ease-out both;
+}
+
+@keyframes reward-count {
+  0% { opacity: 0; transform: translateY(20px) scale(.72); }
+  18% { opacity: 1; transform: translateY(-3px) scale(1.06); }
+  30%, 70% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(-12px); }
+}
+@keyframes reward-travel {
+  0% { opacity: 0; transform: translate(-18px, 20px) scale(.72); }
+  14% { opacity: 1; transform: translate(-25px, -3px) scale(1.12); }
+  24%, 38% { transform: translate(-24px, 0); animation-timing-function: cubic-bezier(.4, 0, .7, .55); }
+  63% { transform: translate(var(--arc-x), var(--arc-y)) scale(1.18); animation-timing-function: cubic-bezier(.3, .4, .6, 1); }
+  90% { opacity: 1; transform: translate(var(--dx), var(--dy)) scale(.85); }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(.45); }
+}
+@keyframes reward-glint {
+  0%, 83% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(.4); }
+  90% { opacity: 1; transform: translate(var(--dx), var(--dy)) scale(1.15); }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1.5); }
+}
+@keyframes reward-dock {
+  0%, 24% { opacity: 0; transform: scale(.7); }
+  42%, 72% { opacity: 1; transform: none; }
+  81% { transform: scale(1.13); }
+  100% { opacity: 0; transform: scale(.9); }
+}
+
+.reward-modal__gift { animation: reward-unbox 460ms ease-out both; }
+.reward-modal__item { animation: reward-unbox 320ms 90ms ease-out both; }
+.reward-modal__item:nth-child(2) { animation-delay: 150ms; }
+.reward-modal__item:nth-child(n+3) { animation-delay: 210ms; }
+@keyframes reward-unbox {
+  0% { opacity: 0; transform: translateY(10px) scale(.88); }
+  65% { opacity: 1; transform: translateY(-2px) scale(1.04); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes reward-direct {
+  0%, 38% { opacity: 1; transform: translate(-24px, 0); }
+  90% { opacity: 1; transform: translate(var(--dx), var(--dy)); }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)); }
+}
+@keyframes reward-fade {
+  0%, 75% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reward-flight-icon { animation: reward-direct 1050ms ease-in-out var(--delay) both; }
+  .reward-flight strong { animation: reward-fade 650ms ease-out var(--delay) both; }
+  .reward-flight-dock { animation: reward-fade 1450ms ease-out both; }
+  .reward-flight-glint { display: none; }
+  .reward-modal__gift, .reward-modal__item { animation: none; }
+}

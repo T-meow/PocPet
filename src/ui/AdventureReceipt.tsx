@@ -8,6 +8,7 @@ import type { AdventureResult } from '../core/adventureTypes';
 import type { ItemRegistry, PetState } from '../core/petTypes';
 import { AdventureReturnSelection } from './AdventureReturnSelection';
 import { AdventureLandscape } from './AdventurePresentation';
+import { AdventureActions } from './AdventureActions';
 import { formatInteger } from './numberFormat';
 
 export const AdventureReceipt = ({ pet, result, portrait, registry, icons, update }: {
@@ -21,6 +22,11 @@ export const AdventureReceipt = ({ pet, result, portrait, registry, icons, updat
     <section className="exploration-panel"><h3>{result.salvage ? '整理返程行囊' : shortVisit ? '这一趟带回的行囊' : '这一趟带回的发现'}</h3>{result.salvage ? <AdventureReturnSelection key={result.id} capacity={getExplorationBagCapacity(pet)} result={result} registry={registry} update={update} /> : <div className="exploration-receipt-items">{items.map(([id,n]) => <div key={id}><img src={icons[id] ?? unknownItemIcon} alt="" /><strong>{registry.get(id)?.name ?? id}</strong><span>×{n}</span></div>)}{!items.length && <p>这次行囊里没有待领取物品，新的经历已经记下了。</p>}</div>}</section>
   </div><aside className="exploration-panel exploration-receipt-summary"><span className="exploration-tag">{result.rewardsClaimed ? '剩余物资' : '待领取'}</span><h3>收好这趟的收获</h3><p>{result.museumVisit ? '回访进度与已交料理已经保存。完成委托后，展品会自动加入纪念馆。' : result.campaignVisit ? '办好的事已经记下。小心心和金苹果到「任务」页领取。' : '旅途成果与地标记录已保存。'}</p>
     {!shortVisit && <div className="exploration-receipt-currency"><div><img src={currencyIcon} alt="" /><span>金币<strong>+{formatInteger(result.rewardsClaimed ? result.coinsRemaining ?? 0 : result.coins)}</strong></span></div><div><Heart size={35} /><span>心心<strong>+{formatInteger(result.rewardsClaimed ? 0 : result.hearts)}</strong></span></div></div>}
-    <div className="exploration-receipt-companion"><img src={portrait} alt="" /><strong>{result.actorName}</strong><p>{result.museumVisit ? '一起留下的纪念，会在展柜里慢慢积累。' : result.campaignVisit ? '一起准备的事，还可以在任务册里翻看。' : '一起走过的路，都留在旅行手册里。'}</p></div>{!result.salvage && <button className="primary-button" onClick={() => update(p=>claimAdventureResult(p,result.id))}><Backpack size={22} />{result.rewardsClaimed ? '领取剩余物品' : shortVisit ? '收好返程行囊' : '领取全部收获'}</button>}<p>{result.salvage ? '先选好带回的物资，再领取收获。' : '仓库暂时装不下的物品会继续保留。'}</p>
+    <div className="exploration-receipt-companion"><img src={portrait} alt="" /><strong>{result.actorName}</strong><p>{result.museumVisit ? '一起留下的纪念，会在展柜里慢慢积累。' : result.campaignVisit ? '一起准备的事，还可以在任务册里翻看。' : '一起走过的路，都留在旅行手册里。'}</p></div>
+    <p>{result.salvage ? '先选好带回的物资，再领取收获。' : '仓库暂时装不下的物品会继续保留。'}</p>
+    {!result.salvage && <AdventureActions>
+      <strong>{items.length ? `行囊 · ${items.length} 种物品` : '返程结算'}</strong>
+      <button className="primary-button" onClick={() => update(p => claimAdventureResult(p, result.id))}><Backpack size={20} />{result.rewardsClaimed ? '领取剩余物品' : shortVisit ? '收好返程行囊' : '领取全部收获'}</button>
+    </AdventureActions>}
   </aside></div>;
 };

@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { ArrowLeft, Backpack, Check, Compass, Search, ShieldCheck, ShoppingBag, Truck, Wrench } from 'lucide-react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { ArrowLeft, Backpack, Check, Compass, Heart, Search, ShieldCheck, ShoppingBag, Truck, Utensils, Wrench, Zap } from 'lucide-react';
+import { AdventureActions } from './AdventureActions';
 import type { ItemId, PetState } from '../core/petTypes';
 import { advanceAdventure, canUseAdventureService, getAdventureChoicePreview, getAdventureChoiceReason } from '../core/adventure';
 import { getAdventureSteps, adventureJourneyName } from '../core/adventureData';
@@ -36,6 +37,21 @@ export const AdventureJourneyView = ({ pet, portrait, neighbor, update, move, bu
 }) => {
   const [lensSelection, setLensSelection] = useState<{ tripId: string; step: number; id: string }>();
   const trip = pet.adventure.active;
+  const journey = useRef<HTMLDivElement>(null);
+  const focusChoices = () => {
+    const choices = journey.current?.querySelector<HTMLElement>('.adventure-choices');
+    if (!choices) return;
+    choices.focus({ preventScroll: true });
+    choices.scrollIntoView({ block: 'start' });
+  };
+  useLayoutEffect(() => {
+    const marker = journey.current?.querySelector<HTMLElement>('[aria-current="step"]');
+    const list = marker?.parentElement;
+    if (marker && list && list.scrollWidth > list.clientWidth) {
+      const box = marker.getBoundingClientRect();
+      list.scrollLeft += box.left - list.getBoundingClientRect().left + (box.width - list.clientWidth) / 2;
+    }
+  }, [trip?.choices.length]);
   if (!trip) return <p>当前行程已结束，可在结算页领取收获。</p>;
   if (trip.museum) return <MuseumJourney key={trip.id} pet={pet} portrait={portrait} update={update} move={move} busy={busy} onStorage={onStorage} onReturn={onReturn} />;
   if (campaignEventVisible(pet, trip)) return <CampaignJourney key={trip.campaign!.visitId} pet={pet} portrait={portrait} mods={mods} update={update} move={move} busy={busy} onStorage={onStorage} onReturn={onReturn} onTasks={onTasks} />;
@@ -68,7 +84,21 @@ export const AdventureJourneyView = ({ pet, portrait, neighbor, update, move, bu
       </button>
     </article>;
   };
-  return <div className="exploration-journey-layout"><div className="exploration-journey">
+  const loot = getAdventureBagCount(trip.loot);
+  return <div className="exploration-journey-layout"><div className="exploration-journey" ref={journey}>
+    <AdventureActions>
+      <div className="exploration-live-stats">
+        <span title="饱食" aria-label={`饱食 ${formatInteger(pet.hunger)}`}><Utensils size={16} />{formatInteger(pet.hunger)}</span>
+        <span title="体力" aria-label={`体力 ${formatInteger(pet.energy)}`}><Zap size={16} />{formatInteger(pet.energy)}</span>
+        <span title="健康" aria-label={`健康 ${formatInteger(pet.health)}`}><Heart size={16} />{formatInteger(pet.health)}</span>
+      </div>
+      <button className="secondary-button" disabled={busy} onClick={() => onStorage('bag')} aria-label="查看旅行背包" title="查看旅行背包">
+        <Backpack size={18} />{getAdventureBagCount(trip.bag)}/{getExplorationBagCapacity(pet)}
+      </button>
+      {loot > 0 ? <button className="primary-button" disabled={busy} onClick={() => onStorage('loot')}>拾取 ×{loot}</button>
+        : step ? <button className="primary-button" disabled={busy} onClick={focusChoices}><Compass size={18} />{busy ? '行进中' : '选行动'}</button>
+        : <button className="primary-button" disabled={busy} onClick={onReturn}><ArrowLeft size={18} />返程</button>}
+    </AdventureActions>
     <section className="exploration-panel exploration-journey-hero"><ol className="exploration-stage-steps" aria-label="探险阶段">{steps.map((stage,index) => <li key={`${trip.id}:${index}`} className={index < trip.choices.length ? 'is-complete' : index === trip.choices.length ? 'is-current' : ''} aria-current={index === trip.choices.length ? 'step' : undefined}><span>{index < trip.choices.length ? <Check size={15} /> : index+1}</span><strong title={stage.title}>{stage.title}</strong></li>)}</ol><AdventureLandscape region={region} node={getAdventureRouteNode(trip.purpose)} portrait={portrait} label={adventureJourneyName(trip.region,trip.purpose)} /></section>
     <ExplorationCheckSummary result={trip.checkState?.last} /><ExplorationCheckBuffs state={trip.checkState} />
     {choices.some(choice => choice.harvest) && <p className="exploration-collect-pay">本次采集 {getAdventureGatherCount(pet)} 次：<strong>金币 +{harvestPay.coins * getAdventureGatherCount(pet)} · 心心 +{harvestPay.hearts * getAdventureGatherCount(pet)}</strong> · 返程领取</p>}
@@ -76,7 +106,7 @@ export const AdventureJourneyView = ({ pet, portrait, neighbor, update, move, bu
     <ExplorationSupport key={trip.id} pet={pet} system="adventure" update={update} move={move} busy={busy} />
     {getCommunityTasks(pet).filter(task => commissionDefinitions[task.template]?.deliveryItem && !task.found).map(task => <div className="community-note" key={task.id}><p>{commissionDefinitions[task.template].name}：到指定地标交接阶段送达行囊便当。</p><button disabled={!canDeliverCommunityParcel(pet, task)} onClick={() => update(p => deliverCommunityParcel(p, task.id, trip.id, trip.revision))}>交付行囊便当</button></div>)}
     {services && neighbor && <section className="exploration-encounter" aria-label="途中伙伴"><CompanionDuty actor={neighbor} label={(trip.gatherMultiplier ?? 1) > 1 ? '同行中' : '途中相遇'} className="exploration-escort-portrait" /><div><h3>{neighbor.name} · {(trip.gatherMultiplier ?? 1) > 1 ? `${trip.gatherMultiplier} 倍采集同行` : '路上遇见你'}</h3><div className="exploration-inline-actions"><button onClick={() => onStorage('shop')}><ShoppingBag size={18} aria-hidden="true" />伙伴商店</button><button onClick={() => onStorage('delivery')}><Truck size={18} aria-hidden="true" />从仓库送来 · 每份 2 心心</button></div></div></section>}
-    {getAdventureBagCount(trip.loot) > 0 ? <button className="primary-button" onClick={() => onStorage('loot')}>整理待拾取物资 · {getAdventureBagCount(trip.loot)} 份</button> : <div className="adventure-choices">
+    {loot > 0 ? <button className="primary-button" onClick={() => onStorage('loot')}>整理待拾取物资 · {loot} 份</button> : <div className="adventure-choices" tabIndex={-1} role="group" aria-label="当前阶段行动">
       {choices.filter(choice => choice.check?.tool !== 'survey_lens' && choice.id !== 'gather:leave').map(card)}
       {selectedLens && <article className="exploration-choice-card exploration-choice-card--tool exploration-lens-card">
         <div className="exploration-choice-heading"><Search size={20} aria-hidden="true" /><h4>放大镜 · 定向查找</h4><span className="exploration-choice-guarantee"><ShieldCheck size={14} aria-hidden="true" />稳妥完成</span></div>
