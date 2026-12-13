@@ -1,8 +1,8 @@
-.museum-page { max-width: 1120px; width: 100%; margin: 0 auto; padding: 18px; color: #634a36; box-sizing: border-box; }
+.museum-page { max-width: 1120px; width: 100%; margin: 0 auto; padding: 20px 24px 28px; color: #634a36; box-sizing: border-box; }
 .museum-page * { box-sizing: border-box; }
 .museum-header, .museum-section-heading, .museum-wallet, .museum-quest-heading, .museum-guest { display: flex; align-items: center; }
 .museum-header { margin-bottom: 14px; }
-.museum-header > button { margin-right: 12px; }
+.museum-header > button:first-child { margin-right: 12px; }
 .museum-header h1 { margin: 3px 0; font-size: 25px; }
 .museum-header small, .museum-muted, .museum-page small { color: #8a735d; }
 .museum-wallet { flex-wrap: wrap; border: 1px solid #e4d6bf; background: #fff8e9; border-radius: 16px; padding: 10px 16px; }
@@ -49,7 +49,7 @@
 .museum-hall-card > img { width: 100%; height: 100%; object-fit: cover; min-height: 104px; display: block; }
 .museum-hall-card .museum-hall-copy { align-self: center; }
 .museum-hall-copy small { font-size: 13px; }
-.museum-hall-copy { display: block; padding: 14px; }
+.museum-hall-copy { display: block; padding: 16px; }
 .museum-hall-copy strong { display: flex; justify-content: space-between; font-size: 18px; }
 .museum-hall-copy > span, .museum-hall-copy > small { display: block; margin-top: 7px; }
 .museum-card { background: #fffaf0; border: 1px solid #e2d2ba; border-radius: 16px; padding: 18px; margin-bottom: 16px; min-width: 0; overflow-wrap: break-word; }
@@ -166,15 +166,15 @@
   .museum-hall-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 620px) {
-  .museum-page { padding: 0; }
+  .museum-page { padding: 16px 16px 24px; }
   .museum-header h1 { font-size: 22px; }
   .museum-hall-grid, .museum-theme-grid, .museum-quest-grid, .museum-records, .museum-menu, .museum-appearance { grid-template-columns: minmax(0, 1fr); }
   .museum-exhibit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-gap: 10px; }
   .museum-scale-grid { grid-template-columns: minmax(0, 1fr); grid-gap: 8px; }
-  .museum-tabs { grid-gap: 4px; margin: 10px 0; }
+  .museum-tabs { grid-gap: 4px; margin: 14px 0 18px; }
   .museum-tabs button { flex-direction: column; padding: 8px 2px; font-size: 13px; border-radius: 8px; }
   .museum-tabs button svg { margin: 0 0 4px; }
-  .museum-wallet { padding: 5px 10px; font-size: 14px; justify-content: space-between; }
+  .museum-wallet { padding: 8px 12px; font-size: 14px; justify-content: space-between; }
   .museum-wallet > span { margin-right: 4px; }
   .museum-wallet img { width: 20px; height: 20px; margin-right: 4px; }
   .museum-overview { grid-template-columns: minmax(0, 1fr); grid-gap: 12px; }
@@ -187,12 +187,16 @@
   .museum-funding { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); grid-gap: 8px; }
   .museum-funding > * { min-width: 0; margin: 0; white-space: normal; }
   .museum-funding label { max-width: none; }
-  .museum-card { padding: 14px; }
+  .museum-card { padding: 16px; }
   .dialog-shell.exploration-sheet.museum-dialog { width: calc(100% - 16px); height: calc(100vh - 24px); height: calc(var(--viewport-height, 100vh) - 24px); max-height: calc(100vh - 24px); }
   .dialog-shell.exploration-sheet.museum-confirm-dialog { height: auto; }
   .museum-dialog > header, .museum-dialog > footer, .museum-dialog > .exploration-sheet-view > header, .museum-dialog > .exploration-sheet-view > footer { padding: 12px; }
   .museum-dialog footer > * { margin: 4px; }
   .museum-dialog-body { padding: 12px; }
+}
+@media (max-width: 360px) {
+  .museum-page { padding-left: 12px; padding-right: 12px; }
+  .museum-hall-copy { padding: 14px 12px; }
 }
 @media (max-height: 520px) {
   .museum-preview, .museum-host { position: static; }
