@@ -5,6 +5,7 @@ import { retryUpgradeBackup, savePet, savePetForMod, takeStorageFeedback } from 
 import type { PocPetSaveModSummary } from '../../core/saveCodec';
 import { updatePetSession, type FeedbackMode, type PetSessionState } from './petSessionFeedback';
 import { cancelPendingNativeSave, flushNativeSave, subscribeNativeSave } from '../../platform/nativeSave';
+import { localTestSaves, petStorageKey } from '../../platform/saveStorage';
 import { advanceSessionTick } from '../../core/petLifecycle';
 import { canDeferTick } from './sessionCheckpoint';
 import { prepareTimePause, resumePetTime } from '../../core/timePause';
@@ -145,8 +146,9 @@ export const usePetSession = (
   };
 
   useEffect(() => {
+    if (localTestSaves) return;
     const changed = (event: StorageEvent) => {
-      if (event.key === 'pocpet.pet.v1' || event.key === null) {
+      if (event.key === petStorageKey || event.key === null) {
         paused.current = true;
         cancelPendingNativeSave();
         setPersistenceError('conflict');

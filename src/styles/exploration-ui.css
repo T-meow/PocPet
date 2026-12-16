@@ -78,11 +78,17 @@
 .exploration-hall-place svg, .exploration-hall-visitors svg { margin-right: 9px; flex: none; }
 .exploration-app .exploration-hall-actor { left: 58%; bottom: 3%; width: 19%; max-width: 235px; min-width: 48px; min-height: 0; }
 .exploration-hall-actor > img { filter: drop-shadow(0 5px 1px rgba(81,65,39,.16)); }
-.exploration-hall-actor > span { display: flex; align-items: center; justify-content: center; min-width: 80%; max-width: 135%; padding: 6px 12px; border: 1px solid #d7c9af; border-radius: 13px; background: #fff9e8; color: #536348; font-size: 15px; font-weight: 700; }
+.exploration-hall-actor > span { display: flex; align-items: center; justify-content: center; min-width: 80%; max-width: 116%; padding: 6px 9px; border: 1px solid #d7c9af; border-radius: 13px; background: #fff9e8; color: #536348; font-size: 15px; font-weight: 700; }
+.exploration-hall-actor > span b { min-width: 0; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.exploration-hall-neighbor.is-away > span { flex-direction: column; padding: 4px 7px; background: #fff6df; }
+.exploration-hall-neighbor.is-away > span svg { display: none; }
+.exploration-hall-neighbor.is-away > span small { display: block; margin: 2px 0 0; padding: 2px 0 0; border: 0; border-top: 1px solid #d4c49d; color: #815727; line-height: 1.3; }
+.exploration-hall-neighbor.is-away:hover > span small { color: inherit; }
 .exploration-hall-actor > span svg { margin-right: 8px; flex: none; }
 .exploration-hall-actor > span small { white-space: nowrap; margin-left: 9px; padding-left: 9px; border-left: 1px solid #ccbf99; font-size: 10px; color: #8b805d; font-weight: 400; }
-.exploration-app .exploration-hall-neighbor--0 { left: 20%; bottom: 17%; width: 17%; }
-.exploration-app .exploration-hall-neighbor--1 { left: 38%; bottom: 4%; width: 17%; }
+.exploration-app .exploration-hall-neighbor--0 { left: 14%; bottom: 17%; width: 17%; }
+.exploration-app .exploration-hall-neighbor--1 { left: 37%; bottom: 4%; width: 17%; }
+.exploration-app .exploration-hall-actor--you { left: 61%; }
 .exploration-app .exploration-hall-neighbor--2 { left: 85%; bottom: 17%; width: 17%; }
 .exploration-hall-neighbor:hover > span, .exploration-hall-neighbor[aria-pressed="true"] > span { background: #345e4e; color: #fff9e5; border-color: #d5ddaf; }
 .exploration-hall-neighbor[aria-pressed="true"] > img { filter: drop-shadow(0 2px 3px #f6e7af); }
@@ -585,7 +591,7 @@
   .exploration-home-links .exploration-shortcut-icon { width: 40px; }
   .exploration-main .adventure-map-canvas { height: 0; padding-bottom: 66%; }
   .exploration-hall-dialogue > .exploration-tag { display: none; }
-  .exploration-hall-actor > span small { display: none; }
+  .exploration-hall-actor--you > span small { display: none; }
   .exploration-main .adventure-map-node { --map-marker-size: 70px; }
   .exploration-growth-layout { grid-template-columns: minmax(0,1fr); }
   .exploration-region-tabs { display: flex; }
@@ -596,10 +602,17 @@
   .exploration-journal-illustration { display: none; }
 }
 @media (max-width: 650px) {
+  .exploration-app .exploration-header { position: relative; }
+  .exploration-app .exploration-heading { padding-right: 100px; }
+  .exploration-app .exploration-header-tools .game-help-button { position: absolute; top: 12px; right: 12px; margin: 0; }
+  .exploration-app .exploration-header-tools .exploration-wallet { margin-left: auto; }
+  .exploration-app .exploration-header-tools .exploration-harvest-status { min-width: 90px; padding: 5px; margin-right: 6px; }
   .exploration-header { flex-wrap: wrap; padding: 12px; min-height: 94px; }
   .exploration-heading h2 { font-size: 22px; }
   .exploration-heading > .icon-button { margin-right: 10px; }
-  .exploration-header-tools { width: 100%; margin: 7px 0 0; justify-content: space-between; }
+  .exploration-header-tools { width: 100%; margin: 7px 0 0; justify-content: space-between; flex-wrap: wrap; }
+  .exploration-header-tools > .exploration-harvest-status { flex: 1 0 92px; }
+  .exploration-header-tools > .exploration-wallet { flex-shrink: 0; }
   .exploration-header-tools > * + * { margin-left: 8px; }
   .exploration-header-tools > .icon-button { width: 34px; height: 34px; min-height: 34px; }
   .exploration-header-tools .exploration-harvest-status { max-width: 52%; font-size: 10px; padding: 5px 7px; }
@@ -614,7 +627,9 @@
   .exploration-hall-place svg { width: 15px; height: 15px; margin-right: 5px; }
   .exploration-hall-visitors { right: 8px; top: 10px; font-size: 10px; padding: 6px; border-radius: 9px; }
   .exploration-hall-visitors svg { display: none; }
-  .exploration-hall-actor > span { font-size: 11px; padding: 4px 6px; border-radius: 8px; max-width: 115%; }
+  .exploration-app .exploration-hall-actor--you { width: 20%; }
+  .exploration-hall-actor > span { font-size: 11px; padding: 4px; border-radius: 8px; max-width: 120%; }
+  .exploration-hall-neighbor.is-away > span { min-width: 56px; padding: 3px 4px; }
   .exploration-hall-actor > span svg { display: none; }
   .exploration-hall-dialogue { padding: 13px; border-radius: 17px; margin-top: 14px; }
   .exploration-hall-dialogue > img { width: 47px; height: 54px; margin-right: 13px; }

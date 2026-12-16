@@ -553,7 +553,8 @@ async function verifySavesAndErrors() {
       assert.equal(state.community.relationships[batch.visitorIds[0]].points, 23);
       assert.equal(state.community.courtyard.dailyInteractions[batch.visitorIds[0]], 15);
       assert.equal(state.energy, energy - 15);
-      assert.equal(state.mood, 30);
+      const playMood = initial.weather === 'sunny' ? 15 : initial.weather === 'rainbow' ? 18 : 10;
+      assert.equal(state.mood, initial.mood + playMood, 'the weather bonus is granted once with courtyard play');
       assert.equal(state.hearts, hearts + 10);
       const restored = parseSaveFileText(createSaveFileText(state, null, now), now).pet;
       assert.equal(restored.community.courtyard.lastInteraction, undefined, 'dialogue is not part of the portable save');
@@ -3137,6 +3138,10 @@ async function verifySavesAndErrors() {
 
     await check('忙碌果园操作不消耗存档资源，成熟待领果实可恢复', async () => {
       const { advanceGarden, clearWitheredTree, harvestTree, plantTree, unlockGardenSlot } = await import('../src/core/garden.ts');
+      const { createItemRegistry } = await import('../src/core/items.ts');
+      const registry = createItemRegistry();
+      assert.equal(registry.get('tomato').name, '番茄');
+      assert.equal(registry.get('greens').name, '青菜');
       const initial = unlockGardenSlot({ ...pet, inventory: { ...pet.inventory, fruit_tree_sapling: 1 } }, 0, now);
       const sleeping = { ...initial, isSleeping: true };
       assert.equal(plantTree(sleeping, 0, 'fruit_tree', now), sleeping);
@@ -3167,6 +3172,43 @@ async function verifySavesAndErrors() {
       const pickedSave = parseSaveFileText(createSaveFileText(picked, null, readyAt), readyAt).pet;
       assert.deepEqual(pickedSave.community.farmNeighbor, picked.community.farmNeighbor);
       assert.equal(harvestTree(pickedSave, 0, readyAt, neighbors).community.farmNeighbor.sequence, 1);
+    });
+
+    await check('跨时段读档雨水只浇一次，果园满仓和满钱包保留待收产物', async () => {
+      const { getWeatherForDate, nextWeatherChange } = await import('../src/core/weather.ts');
+      const { plantCommunityCrop } = await import('../src/core/community.ts');
+      const { runOrchardBatch } = await import('../src/core/orchardBatch.ts');
+      const { inventoryItemLimit } = await import('../src/core/saveMetadata.ts');
+      const morning = new Date(2026, 0, 2, 11).getTime(), noon = nextWeatherChange(morning);
+      assert.notEqual(getWeatherForDate(morning), 'rainy');
+      assert.equal(getWeatherForDate(noon), 'rainy');
+      const seed = createDefaultPet(morning);
+      seed.community.gardenBuilt = true;
+      seed.inventory.carrot_seed = 1;
+      const planted = plantCommunityCrop(seed, 1, 'carrot', morning);
+      const reload = (state, at) => loadStoredPetJson(createSaveFileText(state, null, state.lastUpdatedAt), at, quiet).pet;
+      const wet = reload(planted, noon + 60_000);
+      const crop = wet.community.plots[0].crop;
+      assert.ok(crop.watered);
+      assert.equal(crop.readyAt - morning, (planted.community.plots[0].crop.readyAt - morning) * .8);
+      assert.deepEqual(wet.community.toolWear, planted.community.toolWear);
+      assert.deepEqual(reload(wet, noon + 120_000).community.plots[0].crop, crop);
+
+      const ripe = parseSaveFileText(readFileSync('docs/test-saves/full-facilities.pocpet.json', 'utf8'), now).pet;
+      ripe.inventory.tomato = inventoryItemLimit;
+      ripe.coins = Number.MAX_SAFE_INTEGER - 1;
+      ripe.garden.slots[1] = { ...ripe.garden.slots[0], slotIndex: 1, treeId: 'money_tree', pendingDrops: [{ kind: 'coins', amount: 800 }] };
+      const harvest = state => runOrchardBatch(state, { kind: 'harvest' }, now);
+      const blocked = reload(harvest(ripe), now);
+      assert.equal(blocked.hearts, ripe.hearts);
+      for (const i of [0, 1]) assert.deepEqual(blocked.garden.slots[i].pendingDrops, ripe.garden.slots[i].pendingDrops);
+      const partial = harvest({ ...blocked, coins: 0 });
+      assert.equal(partial.coins, 800);
+      assert.equal(partial.garden.slots[0].state, 'ready');
+      assert.equal(partial.garden.slots[1].state, 'growing');
+      const finished = harvest({ ...partial, inventory: { ...partial.inventory, tomato: 0 } });
+      assert.equal(finished.inventory.tomato, 1);
+      assert.equal(harvest(finished).hearts, ripe.hearts + 20);
     });
 
     await check('损坏输入和高版本存档拒绝覆盖', () => {
@@ -3473,6 +3515,55 @@ async function verifySavesAndErrors() {
             if (descriptor) Object.defineProperty(globalThis, 'Audio', descriptor); else delete globalThis.Audio;
             if (performanceDescriptor) Object.defineProperty(globalThis, 'performance', performanceDescriptor);
           }
+        });
+        await check('本地全设施测试档与正式存档隔离、停止后不回写', async () => {
+          const previous = window, browser = new MemoryStorage();
+          const retained = ['pocpet.mod.library.v1', 'pocpet.audio.enabled', 'another-app'];
+          for (const key of [...retained, primary, primary + '.backup', primary + '.pre-upgrade.2.5.1.identity',
+            'pocpet.pet-history.v1.old', 'pocpet.pet-preferences.v1.old', disk.migrationLedgerStorageKey]) browser.setItem(key, 'old');
+          browser.setItem(primary, text);
+          browser.setItem(primary + '.import-backup', text);
+          const before = new Map(browser.values);
+          const { startLocalTestSession } = await server.ssrLoadModule('/src/platform/saveStorage.ts');
+          assert.equal(startLocalTestSession(), undefined);
+          globalThis.window = { location: { origin: 'http://127.0.0.1:5173' }, localStorage: browser, showSaveFilePicker() {} };
+          try {
+            window.__TAURI_INTERNALS__ = {};
+            assert.equal(startLocalTestSession(), undefined);
+            delete window.__TAURI_INTERNALS__;
+            const localTestSaves = startLocalTestSession();
+            const { prepareLocalTestSave } = await server.ssrLoadModule('/src/platform/localTestSave.ts');
+            const saves = await server.ssrLoadModule('/src/core/storage.ts');
+            const backups = await server.ssrLoadModule('/src/platform/automaticBackup.ts');
+            await prepareLocalTestSave();
+            const loaded = saves.loadPet(now, quiet);
+            assert.equal(loaded.status, 'ok');
+            assert.equal(loaded.pet.lastUpdatedAt, now);
+            assert.equal(loaded.pet.coins, 100_000);
+            assert.equal(loaded.pet.level, 98);
+            assert.equal(loaded.pet.community.relationships['official.doro']?.points, 150);
+            assert.equal(loaded.pet.adventure.commissions[0]?.status, 'ready');
+            assert.ok(loaded.pet.community.tasks.some(task => task.template === 'vegetables'));
+            assert.ok(loaded.pet.community.specialtyOrders.active);
+            assert.equal(loaded.pet.garden.slots[0].state, 'ready');
+            assert.ok(loaded.pet.garden.slots.every(slot => slot.unlocked));
+            const changed = saves.savePet({ ...loaded.pet, coins: 45 });
+            assert.equal(saves.loadPet(now, quiet).pet.coins, 45);
+            assert.equal(backups.canChooseBackupFile(), false);
+            backups.writeBackupPreferences({ enabled: false, intervalDays: 7 });
+            assert.equal(backups.readBackupPreferences().enabled, false);
+            assert.equal((await backups.runAutomaticBackup(changed, undefined, true)).snapshots.length, 1);
+            localTestSaves.stop();
+            localTestSaves.setItem(primary, text);
+            assert.equal(localTestSaves.length, 0);
+            assert.deepEqual(await backups.listBackupSnapshots(), []);
+            assert.deepEqual(browser.values, before);
+            const next = startLocalTestSession();
+            await prepareLocalTestSave();
+            assert.equal(saves.loadPet(now, quiet).pet.coins, 100_000);
+            next.stop();
+            assert.deepEqual(browser.values, before);
+          } finally { globalThis.window = previous; }
         });
       }
       finally { await server.close(); }

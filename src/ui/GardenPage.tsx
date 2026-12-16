@@ -1,9 +1,14 @@
-import { Fragment, useState } from 'react';
+import { useState } from 'react';
+import { OrchardScene, orchardDropIcon } from './OrchardScene';
+import { OrchardQuickActions } from './OrchardQuickActions';
+import { CommunityDetailDialog } from './community/CommunityDetailDialog';
+import { weatherDisplay } from './WeatherScene';
+import { saplingCapacity, type OrchardBatch } from '../core/orchardBatch';
 import { getProductionHeartReward } from '../core/activityHearts';
 import { HelpButton } from './help/HelpButton';
 import { orchardHelp } from './help/productionHelp';
-import { ArrowLeft, Cloud, CloudRain, Droplets, Flower2, Leaf, LockKeyhole, Pickaxe, Plus, Recycle, ShoppingBag, Sparkles, Sprout, Sun, Wind, Wrench, X, type LucideIcon } from 'lucide-react';
-import { currencyIcon, giftBoxIcon, treeStageImages } from '../assets';
+import { ArrowLeft, Droplets, Flower2, Leaf, Pickaxe, Recycle, ShoppingBag, Sparkles, Sprout, Wrench, X } from 'lucide-react';
+import { giftBoxIcon } from '../assets';
 import {
   gardenFertilizerItemIds,
   gardenNutrientItemId,
@@ -19,20 +24,18 @@ import {
   getGardenEnvironmentEffects,
   getGardenFertilizerReductionPercent,
   getGardenSaplingRecycleCoins,
-  getGardenStage,
   getGardenToolUpgradeCost,
   getGardenWaterReductionPercent,
   isOrdinaryGardenTree,
   getGardenView,
   getSeasonInfo,
   getEffectiveDailyDateKey,
-  weatherInfo,
   type GardenCarePreview,
   type GardenFertilizerId,
   type GardenToolId,
   type GardenTreeId,
+  type ItemRegistry,
   type PetState,
-  type WeatherType,
 } from '../core/pet';
 import { t } from '../i18n';
 import { DialogShell } from './DialogShell';
@@ -42,6 +45,7 @@ import { activityText as L } from '../core/kitchenRecipes';
 
 interface GardenPageProps {
   pet: PetState;
+  registry: ItemRegistry;
   itemIconMap: Partial<Record<string, string>>;
   onBack: () => void;
   backLabel?: string;
@@ -53,6 +57,7 @@ interface GardenPageProps {
   onFertilize: (slotIndex: number, fertilizerId: GardenFertilizerId, quantity?: number) => void;
   onNutrient: (slotIndex: number) => void;
   onHarvest: (slotIndex: number) => void;
+  onBatch: (action: OrchardBatch) => void;
   onClear: (slotIndex: number) => void;
   onUpgradeTool: (toolId: GardenToolId) => void;
   onOpenShop: () => void;
@@ -85,31 +90,37 @@ const getGardenCarePreviewText = (preview: GardenCarePreview, itemCount?: number
     : t('ui.garden.fertilizerPreview', { count: itemCount, quantity: preview.quantity, time });
 };
 
-const weatherIcons: Record<WeatherType, LucideIcon> = {
-  sunny: Sun,
-  cloudy: Cloud,
-  rainy: CloudRain,
-  breezy: Wind,
-};
+type GardenActionDialog = { kind: 'plant' | 'manage' | 'unlock'; slotIndex: number } | { kind: 'tools' } | null;
 
-type GardenActionDialog = { kind: 'plant' | 'manage'; slotIndex: number } | { kind: 'tools' } | null;
-
-export const GardenPage = ({ pet, itemIconMap, onBack, backLabel = t('ui.garden.back'), embedded = false, onUnlockSlot, onPlantTree, onRecycleSapling, onWater, onFertilize, onNutrient, onHarvest, onClear, onUpgradeTool, onOpenShop, compensationCoins = 0, onClaimCompensation }: GardenPageProps) => {
+export const GardenPage = ({ pet, registry, itemIconMap, onBack, backLabel = t('ui.garden.back'), embedded = false, onUnlockSlot, onPlantTree, onRecycleSapling, onWater, onFertilize, onNutrient, onHarvest, onBatch, onClear, onUpgradeTool, onOpenShop, compensationCoins = 0, onClaimCompensation }: GardenPageProps) => {
   const [actionDialog, setActionDialog] = useState<GardenActionDialog>(null);
   const [fertilizerQuantities, setFertilizerQuantities] = useState<Record<number, number>>({});
   const blockedReason = getGardenActionBlockedReason(pet, Date.now(), true), canAct = !blockedReason;
   const manageBlockedReason = getGardenActionBlockedReason(pet), canManage = !manageBlockedReason;
-  const now = Date.now();
+  const now = pet.timePause ? pet.lastUpdatedAt : Date.now();
   const effectiveDateKey = getEffectiveDailyDateKey(pet, now);
   const view = getGardenView(pet, now);
   const environment = getGardenEnvironmentEffects(pet, now);
-  const currentWeather = weatherInfo[environment.weather];
+  const currentWeather = weatherDisplay(environment.weather, now);
   const season = getSeasonInfo(now);
-  const WeatherIcon = weatherIcons[environment.weather];
+  const WeatherIcon = currentWeather.Icon;
   const normalFertilizerCount = pet.inventory[gardenFertilizerItemIds.normal] ?? 0;
   const heartFertilizerCount = pet.inventory[gardenFertilizerItemIds.heart] ?? 0;
   const nutrientCount = pet.inventory[gardenNutrientItemId] ?? 0;
   const plantSlot = actionDialog?.kind === 'plant' ? view.garden.slots[actionDialog.slotIndex] : undefined;
+  const unlockCost = actionDialog?.kind === 'unlock' ? gardenSlotUnlockCosts[actionDialog.slotIndex] : 0;
+  const plotView = actionDialog?.kind === 'manage' ? view.slotViews[actionDialog.slotIndex] : undefined;
+  const plot = plotView?.slot;
+  const state = plot?.state;
+  const wateredToday = plot?.lastWateredDateKey === effectiveDateKey;
+  const fertilizedRound = Boolean(plot?.fertilizerType);
+  const boostedRound = plot?.hasNutrientBoost;
+  const ordinaryTree = plot?.treeId && isOrdinaryGardenTree(plot.treeId);
+  const fertilizerQuantity = !plot || ordinaryTree ? 1 : Math.min(fertilizerQuantities[plot.slotIndex] ?? 1, Math.max(1, normalFertilizerCount, heartFertilizerCount));
+  const clearCost = getGardenClearCost(pet.garden.tools, plot?.treeId);
+  const waterPreview = plot && getGardenCarePreview(view.pet, plot, 'water', now);
+  const normalFertilizerPreview = plot && getGardenCarePreview(view.pet, plot, 'normal', now, Math.min(fertilizerQuantity, normalFertilizerCount));
+  const heartFertilizerPreview = plot && getGardenCarePreview(view.pet, plot, 'heart', now, Math.min(fertilizerQuantity, heartFertilizerCount));
 
   return (
     <section className={`garden-page${embedded ? ' garden-page--embedded' : ''}`} aria-label={t('ui.garden.aria')}>
@@ -126,66 +137,30 @@ export const GardenPage = ({ pet, itemIconMap, onBack, backLabel = t('ui.garden.
       </header>}
 
       <section className={`garden-board v2-card scene-${environment.season}`}>
-        <div className="v2-card-heading">
-          <div><p className="eyebrow">{embedded ? t('ui.garden.lifetimeHarvest', { count: pet.garden.lifetimeHarvestCount }) : 'A LITTLE GARDEN'}</p><h3>{L('五块土地，一点期待', 'Five plots, little hopes')}</h3></div>
-          <button type="button" className="secondary-button" disabled={!canAct} onClick={() => setActionDialog({ kind: 'tools' })}><Wrench size={17} />{t('ui.garden.toolsButton')}</button>
+        <div className="orchard-toolbar">
+          <div><h3>溪畔果园</h3><small>已开放 {view.garden.slots.filter(slot => slot.unlocked).length}/5 · {t('ui.garden.lifetimeHarvest', { count: pet.garden.lifetimeHarvestCount })}</small></div>
+          <div className="orchard-tools">
+            <button type="button" className="secondary-button" aria-label={t('ui.garden.toolsButton')} onClick={() => setActionDialog({ kind: 'tools' })}><Wrench size={16} />工具</button>
+            <HelpButton {...orchardHelp} />
+          </div>
         </div>
+        {blockedReason && <p className="garden-practice-hint" role="status">{blockedReason}</p>}
+        {!blockedReason && manageBlockedReason && <p className="garden-practice-hint">解锁、清树、回收与工具升级需伙伴空闲。</p>}
+        <OrchardScene view={view} icons={itemIconMap} day={effectiveDateKey} season={season.id} onSelect={slot => setActionDialog({ kind: !slot.unlocked ? 'unlock' : slot.treeId ? 'manage' : 'plant', slotIndex: slot.slotIndex })} />
+        <div className="garden-board-environment" aria-label={t('ui.garden.environmentAria')}><strong><WeatherIcon size={17} />{currentWeather.label} · {season.label}</strong><p>{t(`ui.garden.weatherEffects.${environment.weather}`)} · {t(`ui.garden.seasonEffects.${environment.season}`)}</p></div>
+        <OrchardQuickActions pet={view.pet} now={now} canAct={canAct} onBatch={onBatch} onOpenShop={onOpenShop} />
         {onClaimCompensation && compensationCoins > 0 && (
           <button type="button" className="secondary-button garden-board-gift" disabled={!canManage} onClick={onClaimCompensation}>
             <img src={giftBoxIcon} alt="" aria-hidden="true" />
             {t('ui.garden.compensationGiftLabel', { coins: compensationCoins })}
           </button>
         )}
-        <HelpButton {...orchardHelp} />
-        {blockedReason && <p className="garden-practice-hint" role="status">{blockedReason}</p>}
-        {!blockedReason && manageBlockedReason && <p className="garden-practice-hint">解锁、清树、回收与工具升级需伙伴空闲。</p>}
-        <div className="garden-plot-grid">
-          {view.garden.slots.map((plot) => {
-            const plotView = view.slotViews[plot.slotIndex];
-            const state = plot.unlocked ? plot.state : 'locked';
-            const unlockCost = gardenSlotUnlockCosts[plot.slotIndex] ?? 0;
-            const wateredToday = plot.lastWateredDateKey === effectiveDateKey;
-            const fertilizedRound = Boolean(plot.fertilizerType);
-            const boostedRound = plot.hasNutrientBoost;
-            const ordinaryTree = plot.treeId && isOrdinaryGardenTree(plot.treeId);
-            const fertilizerQuantity = ordinaryTree ? 1 : Math.min(fertilizerQuantities[plot.slotIndex] ?? 1, Math.max(1, normalFertilizerCount, heartFertilizerCount));
-            const clearCost = getGardenClearCost(pet.garden.tools, plot.treeId);
-            const waterPreview = getGardenCarePreview(view.pet, plot, 'water', now);
-            const normalFertilizerPreview = getGardenCarePreview(view.pet, plot, 'normal', now, Math.min(fertilizerQuantity, normalFertilizerCount));
-            const heartFertilizerPreview = getGardenCarePreview(view.pet, plot, 'heart', now, Math.min(fertilizerQuantity, heartFertilizerCount));
-            return (
-              <Fragment key={plot.slotIndex}>
-              <article className={`garden-plot garden-plot--${state}`} aria-label={t('ui.garden.slotTitle', { slot: plot.slotIndex + 1 })}>
-                <span className="garden-plot-label">0{plot.slotIndex + 1}<span>{t(`ui.garden.states.${state}`)}</span></span>
-                <span className="garden-plot-art">
-                  {plot.treeId ? <span className="garden-plot-tree">
-                    <img src={treeStageImages[Math.max(0, Math.min(4, (plotView?.stage ?? getGardenStage(plot)) - 1))]} alt="" aria-hidden="true" />
-                    {state === 'ready' && <span className="garden-tree-fruits">
-                      {plot.pendingDrops.map((drop) => {
-                        const label = drop.kind === 'coins' ? t('ui.garden.coinDropTitle', { coins: drop.amount }) : `${t(`pet.shop.items.${drop.itemId}.name`)} ×${drop.amount}`;
-                        return <span className="garden-tree-fruit" key={drop.kind === 'coins' ? 'coins' : drop.itemId} title={label} role="img" aria-label={label}>
-                          {drop.kind === 'coins' ? <img src={currencyIcon} alt="" /> : drop.itemId && itemIconMap[drop.itemId] ? <img src={itemIconMap[drop.itemId]} alt="" /> : <Sparkles size={24} aria-hidden="true" />}
-                          <strong aria-hidden="true">{drop.kind === 'coins' ? '+' : '×'}{formatCompactNumber(drop.amount)}</strong>
-                        </span>;
-                      })}
-                    </span>}
-                  </span> : state === 'locked' ? <LockKeyhole size={34} aria-hidden="true" /> : <Plus size={34} aria-hidden="true" />}
-                </span>
-                <strong>{plot.treeId ? t(`ui.garden.trees.${plot.treeId}.name`) : state === 'locked' ? L('再拓一片小天地', 'Room for more') : L('种下一份期待', 'Plant a little hope')}</strong>
-                {plot.treeId && <small>{L(`已收获 ${plot.harvestsUsed}/${plot.maxHarvests} 次`, `Harvests ${plot.harvestsUsed}/${plot.maxHarvests}`)}</small>}
-                <small>{state === 'growing' ? t('ui.garden.remaining', { time: formatGardenCountdown(plotView?.remainingMs ?? 0) }) : state === 'ready' ? L('果实已经成熟啦', 'Ready to harvest') : state === 'withered' ? L('清理后可以重新种植', 'Clear to plant again') : state === 'locked' ? L('解锁后可以种植', 'Unlock to start planting') : L('从背包选择种苗', 'Choose a seedling')}</small>
-                {state === 'growing' && <span className="garden-progress"><i style={{ width: `${plotView?.progressPercent ?? 0}%` }} /></span>}
-                {plot.hasNutrientBoost && state === 'growing' && <small>{L('下次收获有额外产物', 'Extra produce next harvest')}</small>}
-                <div className="garden-plot-actions">
-                  {state === 'locked' && <button type="button" className="primary-button" disabled={!canManage || pet.coins < unlockCost} onClick={() => onUnlockSlot(plot.slotIndex)}>{t('ui.garden.unlockSlot', { coins: unlockCost })}</button>}
-                  {state === 'empty' && <button type="button" className="primary-button garden-plant-button" disabled={!canAct} onClick={() => setActionDialog({ kind: 'plant', slotIndex: plot.slotIndex })}><Sprout size={18} />{t('ui.garden.chooseSapling')}</button>}
-                  {state === 'growing' && <button type="button" className="garden-choice" disabled={!canAct || wateredToday || waterPreview.actualReductionMs <= 0} onClick={() => onWater(plot.slotIndex)}><Droplets size={18} /><span><strong>{t('ui.garden.actions.water')}</strong><small>{wateredToday ? L('今天已浇水', 'Watered today') : getGardenCarePreviewText(waterPreview)}</small></span></button>}
-                  {state === 'ready' && <button type="button" className="primary-button garden-harvest-button" disabled={!canAct} onClick={() => onHarvest(plot.slotIndex)}>{t('ui.garden.actions.harvest')} · {getProductionHeartReward(gardenTreeDefinitions[plot.treeId!].harvestCooldownMs / 3600000)} 心心</button>}
-                  {state === 'withered' && <button type="button" className="danger-button" disabled={!canManage || pet.coins < clearCost} onClick={() => onClear(plot.slotIndex)}>{t('ui.garden.actions.clear', { coins: clearCost })}</button>}
-                  {(state === 'growing' || state === 'ready') && <button type="button" className="secondary-button garden-manage-button" disabled={!canAct} aria-haspopup="dialog" onClick={() => setActionDialog({ kind: 'manage', slotIndex: plot.slotIndex })}><Wrench size={16} aria-hidden="true" />{state === 'growing' ? L('施肥 / 管理', 'Feed / manage') : L('管理树木', 'Manage tree')}</button>}
-                </div>
-              </article>
-              {actionDialog?.kind === 'manage' && actionDialog.slotIndex === plot.slotIndex && (state === 'growing' || state === 'ready') && <DialogShell className="garden-action-modal garden-manage-modal" labelId={`garden-manage-title-${plot.slotIndex}`} onClose={() => setActionDialog(null)}>
+        {actionDialog?.kind === 'unlock' && <CommunityDetailDialog eyebrow="扩建果园" title={`开放第 ${actionDialog.slotIndex + 1} 个树位`} onClose={() => setActionDialog(null)}>
+          <p>解锁后可任选树苗栽种。现有 {pet.coins} 金币。</p>
+          {manageBlockedReason && <p>{manageBlockedReason}</p>}
+          <button type="button" className="primary-button" disabled={!canManage || pet.coins < unlockCost} onClick={() => { onUnlockSlot(actionDialog.slotIndex); setActionDialog(null); }}>{t('ui.garden.unlockSlot', { coins: unlockCost })}</button>
+        </CommunityDetailDialog>}
+        {plot?.treeId && <DialogShell className="garden-action-modal garden-manage-modal" labelId={`garden-manage-title-${plot.slotIndex}`} onClose={() => setActionDialog(null)}>
                 <header className="dialog-header">
                   <div className="dialog-title-group">
                     <span className="dialog-title-icon" aria-hidden="true"><Wrench size={22} /></span>
@@ -196,8 +171,10 @@ export const GardenPage = ({ pet, itemIconMap, onBack, backLabel = t('ui.garden.
                 <div className="garden-plot-care-actions">
                       <HelpButton {...orchardHelp} />
                       {blockedReason && <p className="garden-manage-status" role="status">{blockedReason}</p>}
-                      <p className="garden-manage-status">{state === 'growing' ? t('ui.garden.remaining', { time: formatGardenCountdown(plotView?.remainingMs ?? 0) }) : L('果实已经成熟啦', 'Ready to harvest')}</p>
-                      {state === 'growing' && <>
+                      <p className="garden-manage-status">已收获 {plot.harvestsUsed}/{plot.maxHarvests} 次 · {state === 'growing' ? t('ui.garden.remaining', { time: formatGardenCountdown(plotView?.remainingMs ?? 0) }) : state === 'withered' ? '树木已枯萎，清理后可重新种植' : '果实已经成熟啦'}</p>
+                      {state === 'growing' && waterPreview && normalFertilizerPreview && heartFertilizerPreview && <>
+                        <progress max={100} value={plotView?.progressPercent} aria-label="果树生长进度" />
+                        <button type="button" className="garden-choice" disabled={!canAct || wateredToday || waterPreview.actualReductionMs <= 0} onClick={() => onWater(plot.slotIndex)}><Droplets size={18} /><span><strong>{t('ui.garden.actions.water')}</strong><small>{wateredToday ? L('今天已浇水', 'Watered today') : getGardenCarePreviewText(waterPreview)}</small></span></button>
                         {ordinaryTree ? <>
                           <button type="button" className="garden-choice" disabled={!canAct || fertilizedRound || normalFertilizerCount <= 0 || normalFertilizerPreview.actualReductionMs <= 0} onClick={() => onFertilize(plot.slotIndex, 'normal')}><Flower2 size={18} /><span><strong>{t('ui.garden.actions.normalFertilizer')}</strong><small>{fertilizedRound ? L('本轮已施肥', 'Fertilized this round') : getGardenCarePreviewText(normalFertilizerPreview, normalFertilizerCount)}</small></span></button>
                           <button type="button" className="garden-choice" disabled={!canAct || fertilizedRound || heartFertilizerCount <= 0 || heartFertilizerPreview.actualReductionMs <= 0} onClick={() => onFertilize(plot.slotIndex, 'heart')}><Sparkles size={18} /><span><strong>{t('ui.garden.actions.heartFertilizer')}</strong><small>{fertilizedRound ? L('本轮已施肥', 'Fertilized this round') : getGardenCarePreviewText(heartFertilizerPreview, heartFertilizerCount)}</small><small>{L('下次保底多 1 件普通产物', 'One guaranteed extra common item')}</small></span></button>
@@ -209,18 +186,20 @@ export const GardenPage = ({ pet, itemIconMap, onBack, backLabel = t('ui.garden.
                           <button type="button" className="garden-choice" disabled={!canAct || boostedRound || nutrientCount <= 0} onClick={() => onNutrient(plot.slotIndex)}><Sparkles size={18} /><span><strong>{t('ui.garden.actions.nutrient')}</strong><small>{boostedRound ? L('本轮已使用', 'Used this round') : t('ui.garden.itemOwned', { count: nutrientCount })}</small><small>{plot.treeId === 'money_tree' ? L('本次金币 +25%', '+25% base coins this harvest') : '本次额外苹果 ×1'}</small></span></button>
                         </>}
                       </>}
-                      {state === 'ready' && <button type="button" className="primary-button garden-harvest-button" disabled={!canAct} onClick={() => { setActionDialog(null); onHarvest(plot.slotIndex); }}>{t('ui.garden.actions.harvest')}</button>}
-                      <button type="button" className="danger-button" disabled={!canManage || pet.coins < clearCost} onClick={() => { setActionDialog(null); onClear(plot.slotIndex); }}>{t('ui.garden.actions.remove', { coins: clearCost })}</button>
+                      {state === 'ready' && <>
+                        <div className="orchard-loot">{plot.pendingDrops.map(drop => {
+                          const icon = orchardDropIcon(drop, itemIconMap);
+                          const name = drop.itemId ? registry.get(drop.itemId)?.name ?? t('pet.item.unknown.name') : L('金币', 'Coins');
+                          return <span key={drop.itemId ?? 'coins'}>{icon && <img alt="" src={icon} />}{name} ×{formatCompactNumber(drop.amount)}</span>;
+                        })}</div>
+                        <button type="button" className="primary-button garden-harvest-button" disabled={!canAct} onClick={() => { setActionDialog(null); onHarvest(plot.slotIndex); }}>{t('ui.garden.actions.harvest')} · {getProductionHeartReward(gardenTreeDefinitions[plot.treeId].harvestCooldownMs / 3600000)} 心心</button>
+                      </>}
+                      <button type="button" className="danger-button" disabled={!canManage || pet.coins < clearCost} onClick={() => { setActionDialog(null); onClear(plot.slotIndex); }}>{t(state === 'withered' ? 'ui.garden.actions.clear' : 'ui.garden.actions.remove', { coins: clearCost })}</button>
                 </div>
               </DialogShell>}
-              </Fragment>
-            );
-          })}
-        </div>
-        <div className="garden-board-environment" aria-label={t('ui.garden.environmentAria')}><strong><WeatherIcon size={17} />{currentWeather.label} · {season.label}</strong><p>{t(`ui.garden.weatherEffects.${environment.weather}`)} · {t(`ui.garden.seasonEffects.${environment.season}`)}</p></div>
       </section>
 
-      {actionDialog && actionDialog.kind !== 'manage' && (
+      {actionDialog && (actionDialog.kind === 'plant' || actionDialog.kind === 'tools') && (
         <DialogShell className="garden-action-modal" labelId="garden-action-title" onClose={() => setActionDialog(null)}>
           <header className="dialog-header">
             <div className="dialog-title-group">
@@ -258,13 +237,13 @@ export const GardenPage = ({ pet, itemIconMap, onBack, backLabel = t('ui.garden.
                         <button
                           type="button"
                           className="primary-button"
-                          disabled={!canAct || count <= 0 || !plantSlot?.unlocked || plantSlot.state !== 'empty'}
+                          disabled={!canAct || !saplingCapacity(pet, treeId) || !plantSlot?.unlocked || plantSlot.state !== 'empty'}
                           onClick={() => {
                             onPlantTree(actionDialog.slotIndex, treeId);
                             setActionDialog(null);
                           }}
                         >
-                          {t('ui.garden.plantAction')}
+                          {count && !saplingCapacity(pet, treeId) ? '已达上限' : t('ui.garden.plantAction')}
                         </button>
                         {recycleCoins > 0 && (
                           <button type="button" className="secondary-button" disabled={!canManage || count <= 0} onClick={() => onRecycleSapling(treeId)}>

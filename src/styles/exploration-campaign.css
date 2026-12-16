@@ -67,6 +67,8 @@
 .campaign-event-actions > button { display: block; width: 100%; margin-top: 12px; white-space: normal; }
 .campaign-delivery { margin: 20px 0; padding: 14px; border: 1px solid #ccd6c5; border-radius: 12px; min-width: 0; }
 .campaign-delivery > legend { padding: 0 8px; }
+.museum-delivery-select { display: flex; flex-direction: column; margin: 12px 0; }
+.museum-delivery-select select { width: 100%; min-width: 0; padding: 10px; margin-top: 6px; border: 1px solid #cbb593; border-radius: 9px; background: #fffdf7; color: #634a36; font: inherit; }
 .campaign-delivery > p { margin-top: 0; font-size: 13px; }
 .campaign-last-action { padding: 12px 16px; border-left: 3px solid #8a9d76; background: #edf1e5; border-radius: 0 10px 10px 0; }
 .exploration-app .exploration-rail { overflow-y: auto; -webkit-overflow-scrolling: touch; }

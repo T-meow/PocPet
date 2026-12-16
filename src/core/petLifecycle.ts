@@ -38,7 +38,8 @@ import { normalizePet } from './petState';
 import { advancePartnerSchedule, isPartnerSchedulePetBusy } from './partnerSchedule';
 import { getCleanlinessDecaySeasonModifier, getMoodDecaySeasonModifier } from './season';
 import { ensureYearlyStatsForDate, recordYearlyPomodoroFocus } from './yearlyStats';
-import { getWeatherForDate } from './weather';
+import { getWeatherForDate, nextWeatherChange } from './weather';
+import { waterCropsFromRain } from './cropWater';
 import { isNightTime } from './utils';
 import { adventureHealthRules, enforceAdventureHealth } from './adventureReturn';
 import { advanceAdventureCommissions } from './adventureCommissionState';
@@ -383,7 +384,7 @@ const getNextLocalHour = (time: number, hour: number) => {
 
 const getNextCalendarBoundary = (time: number) => Math.min(
   getNextLocalHour(time, 0),
-  getNextLocalHour(time, 5),
+  nextWeatherChange(time),
   getNextLocalHour(time, 7),
   getNextLocalHour(time, 22),
 );
@@ -516,7 +517,7 @@ const advancePetInternal = (pet: PetState, now: number, eventContext: NeighborEv
         ),
       }
     : normalized;
-  const prepared = advanceGarden(ensureDailyWishForDate(normalizedForSimulation, now), now);
+  const prepared = advanceGarden(waterCropsFromRain(ensureDailyWishForDate(normalizedForSimulation, now), now), now);
   const pendingSchedule = prepared.partnerSchedule.pendingResult;
   const scheduleForInterval = prepared.partnerSchedule.active ?? (pendingSchedule?.startedAt !== undefined
     ? { startedAt: pendingSchedule.startedAt, endsAt: pendingSchedule.completedAt }

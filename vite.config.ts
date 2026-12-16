@@ -32,7 +32,7 @@ const toySdkPlugin = (): Plugin => ({
   },
 });
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, command, isPreview }) => {
   const build = { version, edition: mode === 'toy' ? 'bilibili' : 'standard', revision };
   return {
     base: './',
@@ -40,7 +40,10 @@ export default defineConfig(({ mode }) => {
     server: { host: '127.0.0.1', port: 5173, strictPort: true, watch: { ignored: ['**/src-tauri/**', '**/release/**', '**/test-results/**', '**/dist/**', '**/dist-toy/**'] } },
     preview: { host: '127.0.0.1', port: 5173, strictPort: true },
     build: { outDir: mode === 'toy' ? 'dist-toy' : 'dist', manifest: 'asset-manifest.json' },
-    define: { __APP_BUILD__: JSON.stringify(build) },
+    define: {
+      __APP_BUILD__: JSON.stringify(build),
+      __POCPET_PLAYTEST__: JSON.stringify(command === 'serve' && !isPreview && mode === 'development'),
+    },
     plugins: [react(), localTestOriginPlugin(), ...(mode === 'toy' ? [toySdkPlugin()] : []), {
       name: 'pocpet-build-info',
       generateBundle() {

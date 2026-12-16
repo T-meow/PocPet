@@ -18,6 +18,7 @@ import {
 } from '../../core/pet';
 import { playSfx, type SfxId } from '../../core/audio';
 import { advancePet } from '../../core/petLifecycle';
+import { runOrchardBatch, type OrchardBatch } from '../../core/orchardBatch';
 import type { NeighborIdentity } from '../../core/petTypes';
 
 export type GardenClearConfirm = { slotIndex: number; kind: 'clear' | 'remove'; treeId: GardenTreeId; coins: number };
@@ -92,6 +93,8 @@ export const useGardenController = ({ petRef, setPet, setPetWithFeedback, commit
     clearConfirm,
     resetClearConfirm: () => setClearConfirm(null),
     selectSlot,
+    batch: (action: OrchardBatch) => commitAction((current, now) => runOrchardBatch(current, action, now, neighbors),
+      action.kind === 'water' ? 'action_bath' : action.kind === 'harvest' ? 'world_harvest' : 'purchase'),
     unlockSlot: (slotIndex: number) => commitAction((current, now) => unlockGardenSlot(current, slotIndex, now), 'purchase'),
     plantTree: (slotIndex: number, treeId: GardenTreeId) => commitAction((current, now) => plantTree(current, slotIndex, treeId, now, neighbors), 'purchase'),
     recycleSapling: (treeId: GardenTreeId) => commitAction((current, now) => recycleGardenSapling(current, treeId, now), 'coin'),

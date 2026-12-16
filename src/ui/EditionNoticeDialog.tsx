@@ -13,11 +13,12 @@ export const EditionNoticeDialog = ({ onAcknowledge, onBackup, onOpenAcknowledge
 }) => {
   useEffect(() => { recordEditionNoticeShown(); }, []);
   const sections = [
-    { key: 'courtyard', emoji: '🌿', tone: 'green', paragraphs: ['courtyardAdvice'] },
-    { key: 'homeVisit', emoji: '🏡', tone: 'amber', paragraphs: ['homeVisitAdvice'] },
-    { key: 'mastery', emoji: '✨', tone: 'purple', paragraphs: ['masteryAdvice'] },
-    { key: 'work', emoji: '🎁', tone: 'amber', paragraphs: ['workAdvice'] },
-    { key: 'interface', emoji: '🖼️', tone: 'green', paragraphs: ['interfaceAdvice'] },
+    { key: 'weather', emoji: '🌦️', tone: 'blue', paragraphs: ['weatherAdvice'] },
+    { key: 'home', emoji: '🏡', tone: 'amber', paragraphs: ['homeAdvice'] },
+    { key: 'fishing', emoji: '🎣', tone: 'purple', paragraphs: ['fishingAdvice'] },
+    { key: 'orchard', emoji: '🍎', tone: 'green', paragraphs: ['orchardAdvice'] },
+    { key: 'interface', emoji: '🖼️', tone: 'amber', paragraphs: ['interfaceAdvice'] },
+    { key: 'previous', emoji: '📌', tone: 'green', paragraphs: ['previousAdvice'] },
     { key: 'backup', emoji: '💾', tone: 'blue', paragraphs: ['releaseNotes.saveAdvice', 'releaseNotes.formatTimeline', features.cloudSave ? 'downloadFallback' : 'localBackupAdvice'] },
   ];
   return <DialogShell className="edition-notice" labelId="edition-notice-title" onClose={onAcknowledge}>

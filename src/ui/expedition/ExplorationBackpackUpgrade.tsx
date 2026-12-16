@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { getBackpackUpgradeQuote, upgradeExplorationBackpack } from '../../core/explorationBackpack';
-import { regionalTreasures, type RegionalTreasureId } from '../../core/regionalTreasures';
+import type { RegionalTreasureId } from '../../core/regionalTreasures';
 import { getInventoryItem } from '../../core/items';
 import type { ItemId, PetState } from '../../core/petTypes';
 import { HelpButton } from '../help/HelpButton';

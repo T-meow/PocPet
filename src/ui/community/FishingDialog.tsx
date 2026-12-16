@@ -5,6 +5,8 @@ import { HelpButton } from '../help/HelpButton';
 import { getFishingHelp } from '../help/fishingHelp';
 import { isKitchenMaterial } from '../itemBrowse';
 import { FishingSceneArt, type FishingScenePhase } from './FishingSceneArt';
+import { weatherDisplay } from '../WeatherScene';
+import { getWeatherFishMultiplier } from '../../core/fishingRules';
 import type { CommunityPanelProps } from './types';
 import type { ItemId } from '../../core/petTypes';
 import type { FishId, FishingCatch, FishingPreferences, WaterId } from '../../core/communityTypes';
@@ -57,6 +59,8 @@ export const FishingDialog = ({ pet, update, portrait, actorId, actorName, onClo
   useEffect(() => { if (!active || pet.timePause) return; const timer = setInterval(() => tick(n => n + 1), 250); return () => clearInterval(timer); }, [active?.id, pet.timePause]);
   const now = pet.timePause ? pet.lastUpdatedAt : Date.now(), manual = active?.mode === 'manual' ? active : undefined, idle = active?.mode === 'idle' ? active : undefined;
   const selectedWater = active?.water ?? pending?.water ?? water, biting = Boolean(manual && now >= manual.biteAt);
+  const sky = weatherDisplay(pet.weather, pet.lastUpdatedAt);
+  const favored = fishIds.filter(id => fish[id].water === selectedWater && getWeatherFishMultiplier(pet.weather, id) > 1);
   const gear = { float, net, inviteCompanion }, effects = getFishingLevelEffects(pet.community.upgrades.fishing_hut);
   const manualCost = getManualFishingCost(inviteCompanion);
   const companion = manual?.companion ?? pending?.companion;
@@ -109,6 +113,11 @@ export const FishingDialog = ({ pet, update, portrait, actorId, actorName, onClo
         <button className="fishing-text-button" onClick={onShop}>去商店补充食物</button>
       </>}
     </div> : <div key="scene" className="fishing-play">
+      {!pending && <div className="weather-fish"><sky.Icon size={16} />{sky.label} · {manual ? '鱼获已在抛竿时确定' : favored.length
+        ? `${favored.map(id => fish[id].name).join('、')}出现权重 +${Math.round((getWeatherFishMultiplier(pet.weather, favored[0]) - 1) * 100)}%`
+        : '鱼群照常出没'}
+        {!manual && (idle || mode === 'idle') && <small>挂机时，每条鱼按上钩时的天气计算。</small>}
+      </div>}
       {preparing && <>
         <div className="fishing-toolbar"><div className="fishing-mode" role="group" aria-label="钓鱼方式"><button aria-pressed={mode === 'manual'} onClick={() => changePreferences({ mode: 'manual' })}>手动钓鱼</button><button aria-pressed={mode === 'idle'} onClick={() => changePreferences({ mode: 'idle' })}>挂机钓鱼</button></div><button className="fishing-supply-button" onClick={onShop}><ShoppingBag size={18} />补充钓具鱼饵</button></div>
         <button className="fishing-setup-entry" onClick={() => setView('gear')}><Settings2 size={24} /><span><strong>切换水域 · 配置钓具鱼饵</strong><small>{waters[water].name} · {getInventoryItem(bait)?.name} · {getInventoryItem(strong ? 'reinforced_rod' : 'fishing_rod')?.name}</small><small>{mode === 'manual' ? [float && '醒目浮漂', net && '轻便抄网'].filter(Boolean).join(' · ') || '未选附件' : '附件仅用于手动钓鱼'} · 自动记住配置</small></span><ChevronRight size={20} /></button>
@@ -118,7 +127,7 @@ export const FishingDialog = ({ pet, update, portrait, actorId, actorName, onClo
         </div>}
       </>}
       {companion && <div className="fishing-company">{companionPortrait && <img src={companionPortrait} alt="" />}<span><strong>{companion.name}和你一起钓鱼</strong><small>本轮 {manual?.catches?.length ?? pending?.catches.length ?? companionFishingCount} 条 · 邀请费 {companionFishingHearts} 小心心已支付</small></span></div>}
-      <div className="fishing-picture"><FishingSceneArt water={selectedWater} portrait={portrait} name={actorName} phase={phase} rodIcon={icon(selectedRod)} reelTick={manual?.clicks} />{pending?.mode === 'manual' && pending.catches.length === 1 && catches[0] && <div className="fishing-catch-hero"><img src={icon(catches[0].fish)} alt={fish[catches[0].fish].name} />{catches[0].crown && <span><Crown size={16} />首次金冠</span>}</div>}</div>
+      <div className="fishing-picture"><FishingSceneArt weather={pet.weather} night={sky.night} water={selectedWater} portrait={portrait} name={actorName} phase={phase} rodIcon={icon(selectedRod)} reelTick={manual?.clicks} />{pending?.mode === 'manual' && pending.catches.length === 1 && catches[0] && <div className="fishing-catch-hero"><img src={icon(catches[0].fish)} alt={fish[catches[0].fish].name} />{catches[0].crown && <span><Crown size={16} />首次金冠</span>}</div>}</div>
       {pending && <div className="fishing-catch-list">{catches.map(c => <div key={c.fish}><img src={icon(c.fish)} alt="" /><span><strong>{fish[c.fish].name} ×{c.count}</strong><small>{pending.catches.length > 1 ? '最大 ' : ''}{c.size} 厘米{!c.count ? ' · 已收好' : ''}</small></span>{c.crown ? <b className="fishing-gold"><Crown size={16} />新金冠</b> : c.record ? <b className="fishing-record">新纪录</b> : c.size > getFishCrownThreshold(c.fish as FishId) ? <Crown className="fishing-gold" size={19} aria-label="金冠尺寸" /> : null}</div>)}{(['fishing_bait', 'river_bait'] as const).map(id => pending.items[id] ? <p key={id} className="fishing-note">退回{getInventoryItem(id)?.name} ×{pending.items[id]}</p> : null)}{pending.rationReturn && <details className="fishing-note"><summary>剩余食物的去向</summary>{rationReturnLines(pending.rationReturn).map(line => <p key={line}>{line}</p>)}</details>}</div>}
       {preparing && mode === 'idle' && <div className="fishing-idle-setup"><div className="fishing-durations" role="group" aria-label="挂机时长">{([2, 4, 8] as const).map(n => <button aria-pressed={hours === n} key={n} onClick={() => changePreferences({ hours: n })}>{n} 小时</button>)}</div><button className="fishing-food-summary" onClick={() => setView('food')}><Utensils size={18} /><span><strong>准备食物 · {quote.food.count} 份</strong><small>自动补给 {quote.food.coins} 金币</small></span><ChevronRight size={16} /></button><label className="fishing-autofill"><input type="checkbox" checked={rations.autoFill} onChange={e => setRations({ ...rations, autoFill: e.target.checked })} /><span>自动补足食物 · {standardRationPrice} 金币／份</span></label></div>}
       <section className="fishing-haul" aria-label="本次鱼获">

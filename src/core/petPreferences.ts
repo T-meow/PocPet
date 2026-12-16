@@ -1,4 +1,5 @@
 import type { PetState } from './petTypes';
+import { getSaveStorage } from '../platform/saveStorage';
 
 const keyFor = (pet: PetState) => `pocpet.pet-preferences.v1.${pet.saveMetadata.id}`;
 export const getPetPreferences = (pet: PetState) => ({
@@ -9,13 +10,13 @@ export const getPetPreferences = (pet: PetState) => ({
 export const persistPetPreferences = (pet: PetState) => {
   try {
     const key = keyFor(pet), raw = JSON.stringify(getPetPreferences(pet));
-    if (window.localStorage.getItem(key) !== raw) window.localStorage.setItem(key, raw);
+    if (getSaveStorage().getItem(key) !== raw) getSaveStorage().setItem(key, raw);
   }
   catch { /* Preference failure must not prevent saving game progress. */ }
 };
 export const applyLocalPetPreferences = (pet: PetState): PetState => {
   try {
-    const raw = JSON.parse(window.localStorage.getItem(keyFor(pet)) ?? 'null');
+    const raw = JSON.parse(getSaveStorage().getItem(keyFor(pet)) ?? 'null');
     if (!raw || typeof raw !== 'object') return pet;
     return {
       ...pet,

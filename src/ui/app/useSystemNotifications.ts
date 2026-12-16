@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { PetState } from '../../core/petTypes';
 import { deriveNotificationPlans, groupDueReminders, isReminderCompleted, type NotificationPlan, type NotificationTarget, type NotificationCategory } from '../../core/notificationPlans';
 import { backgroundCall, getBackgroundCapabilities, refreshBackgroundCapabilities, type BackgroundCapabilities } from '../../platform/background';
+import { getSaveStorage } from '../../platform/saveStorage';
 import { isNotificationTarget, readNotificationPreferences, requestNotificationPermission, showSystemNotification, subscribeNotificationClicks, writeNotificationPreferences } from '../../platform/notifications';
 
 interface Options { pet: PetState; blocked: boolean; notify: (text: string) => void; onOpen: (target: NotificationTarget) => void }
@@ -46,7 +47,7 @@ export const useSystemNotifications = (options: Options) => {
       const android = caps.current.platform === 'android';
       if (scope.current !== currentOwner) {
         previous.current.clear(); delivered.current.clear();
-        try { for (const id of JSON.parse(window.localStorage.getItem(`pocpet.notifications.delivered:${currentOwner}`) ?? '[]')) if (typeof id === 'string') delivered.current.add(id); } catch { /* No delivery history yet. */ }
+        try { for (const id of JSON.parse(getSaveStorage().getItem(`pocpet.notifications.delivered:${currentOwner}`) ?? '[]')) if (typeof id === 'string') delivered.current.add(id); } catch { /* No delivery history yet. */ }
         if (android) {
           const stored = await backgroundCall<NativeReminderResult>('remindersState');
           if (stored.owner === currentOwner) for (const plan of stored.plans ?? []) previous.current.set(plan.key, plan);
@@ -82,7 +83,7 @@ export const useSystemNotifications = (options: Options) => {
       for (const plan of due) delivered.current.add(plan.key);
       delivered.current = new Set([...delivered.current].slice(-256));
       if (due.length) {
-        try { window.localStorage.setItem(`pocpet.notifications.delivered:${currentOwner}`, JSON.stringify([...delivered.current])); } catch { /* Keep deduplication for this session. */ }
+        try { getSaveStorage().setItem(`pocpet.notifications.delivered:${currentOwner}`, JSON.stringify([...delivered.current])); } catch { /* Keep deduplication for this session. */ }
       }
       previous.current = next;
     } catch (cause) { setError(cause instanceof Error ? cause.message : '提醒同步失败，请重新开启通知。'); }

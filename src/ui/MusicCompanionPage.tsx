@@ -3,6 +3,7 @@ import { ArrowLeft, Headphones, Heart, Pause, Play, Repeat, Repeat1, SkipForward
 import { bgmTracks, getBgmPlaybackState, nextMusicTrack, setBgmRepeatMode, setBgmVolume, setMusicBackground, supportsMusicBackground, type BgmPlaybackState } from '../core/bgm';
 import { musicHeartIntervalMs, musicHeartsPerInterval, getPartnerScheduleActivity, getPrimaryStatus, getSeasonInfo, type PetState, type PetStatus, type RecentActivity } from '../core/pet';
 import { RoomBackdrop } from './RoomBackdrop';
+import { isWeatherNight } from '../core/weather';
 import { formatCompactNumber } from './numberFormat';
 
 const quietActivities = ['reading_books', 'workout', 'work_plants', 'happy', 'idle'] as const;
@@ -66,7 +67,7 @@ export const MusicCompanionPage = ({ pet, playback, blocked, pendingListeningMs,
     <header className="music-heading"><button type="button" className="secondary-button" onClick={onBack}><ArrowLeft size={17} />{playback.active ? '收起陪伴' : '回到主页'}</button><div><p>BGM 鉴赏</p><h2><Headphones size={25} />音乐陪伴</h2></div><span>把时间交给喜欢的旋律</span></header>
     <div className="music-layout">
       <div className={`pet-scene room-v2 music-room pet-scene--${status} pet-scene--weather-${pet.weather} scene-${season.id}`}>
-        <RoomBackdrop season={season.id} />
+        <RoomBackdrop season={season.id} weather={pet.weather} night={isWeatherNight(pet.lastUpdatedAt)} />
         <div className="music-room-note"><Headphones size={18} /><span>{pet.name}的陪伴时光</span></div>
         <div className={`pet pet--image pet--${status}`}><img src={portrait} alt={`${pet.name} · ${caption}`} draggable="false" /></div>
         <span className="room-caption">{caption}</span>

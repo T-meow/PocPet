@@ -129,13 +129,6 @@
 .museum-guest img { width: 42px; height: 42px; object-fit: contain; margin-right: 10px; }
 .museum-guest svg { margin-right: 10px; }
 .museum-card blockquote { margin: 14px 0; padding: 12px; background: #f2e7d1; border-radius: 12px; line-height: 1.7; }
-.museum-trophy-summary { text-align: center; }
-.museum-trophy { display: block; position: relative; width: 250px; height: 300px; max-width: 100%; margin: 0 auto; }
-.museum-trophy-art { display: block; width: 100%; height: 100%; }
-.museum-trophy-plate-label { fill: #62412a; font-size: 10px; font-weight: 600; text-anchor: middle; }
-.museum-trophy-level { font-size: 11px; font-weight: 700; }
-.museum-trophy--plate-50 .museum-trophy-plate-label { fill: #87540a; }
-.museum-trophy--plate-100 .museum-trophy-plate-label { fill: #336a85; }
 .museum-appearance .museum-check { display: flex; flex-direction: row; align-items: center; }
 .museum-check input { width: 20px; height: 20px; margin: 0 8px 0 0; }
 .dialog-shell.exploration-sheet.museum-dialog { display: flex; flex-direction: column; width: calc(100% - 24px); max-width: 860px; height: calc(100vh - 40px); height: calc(var(--viewport-height, 100vh) - 40px); max-height: calc(100vh - 40px); min-height: 0; padding: 0; color: #634a36; background: #fff9ed; border: 1px solid #d8c5a7; border-radius: 18px; overflow: hidden; }
@@ -156,8 +149,6 @@
 .museum-confirm { margin-top: 16px; padding: 18px; border: 2px solid #b1905e; background: #fff0cf; border-radius: 12px; }
 .museum-confirm button { margin: 4px 8px 4px 0; }
 .dialog-shell.exploration-sheet.museum-confirm-dialog { max-width: 580px; height: auto; }
-.museum-delivery-select { display: flex; flex-direction: column; margin: 12px 0; }
-.museum-delivery-select select { width: 100%; min-width: 0; padding: 10px; margin-top: 6px; border: 1px solid #cbb593; border-radius: 9px; background: #fffdf7; color: #634a36; font: inherit; }
 @supports (height: 100dvh) { .dialog-shell.exploration-sheet.museum-dialog { max-height: calc(100dvh - 40px); } }
 @media (max-width: 860px) {
   .museum-studio { grid-template-columns: minmax(0, 1fr); grid-gap: 12px; }

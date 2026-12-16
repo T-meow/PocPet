@@ -41,8 +41,6 @@
 .adventure-commission-footer > button { margin: 4px; }
 .adventure-commission-footer > .primary-button { flex: 1; }
 .exploration-hall-neighbor.is-away > img { opacity: .5; }
-.exploration-hall-neighbor.is-away > span { background: #ecefe7; }
-.exploration-hall-neighbor > span > small { display: block; }
 @media (max-width: 480px) {
   .adventure-commission-dialog .adventure-commission-header { padding: 10px 12px; }
   .adventure-commission-dialog .adventure-commission-body { padding: 12px; }

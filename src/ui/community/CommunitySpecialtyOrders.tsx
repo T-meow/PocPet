@@ -7,7 +7,7 @@ import { CommunityBoardNote } from './CommunityBoardNote';
 import { CommunityDetailDialog } from './CommunityDetailDialog';
 import type { CommunityPanelProps } from './types';
 
-export const CommunitySpecialtyOrders = ({ pet, update, onOpenOutpost, itemIconMap, selected, onSelect, onClose }: CommunityPanelProps & {
+export const CommunitySpecialtyOrders = ({ pet, update, itemIconMap, selected, onSelect, onClose }: CommunityPanelProps & {
   selected: string | null; onSelect: (id: string) => void; onClose: () => void;
 }) => {
   const tracker = useTracker();

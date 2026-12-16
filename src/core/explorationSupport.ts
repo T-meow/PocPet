@@ -12,7 +12,7 @@ import { getMuseumStepPreview } from './museumJourney';
 import { museumVisits } from './museumData';
 
 export type ExplorationSystem = 'adventure';
-const activeTrip = (pet: PetState, system: ExplorationSystem) => pet.adventure.active;
+const activeTrip = (pet: PetState, system: ExplorationSystem) => pet[system].active;
 const supportReason = (pet: PetState, system: ExplorationSystem) => {
   const trip = activeTrip(pet, system);
   return pet.timePause ? '时间冻结中' : !trip ? '仅限手动探索途中' : pet.health < getPetStatCap(pet, 'health') * .2 ? '健康过低，正在安全返程' : '';
@@ -35,7 +35,7 @@ export const getExplorationRescueQuote = (pet: PetState, system: ExplorationSyst
   return { cost: 100, hunger, energy, mood, reason, visible };
 };
 const recordRecovery = (pet: PetState, system: ExplorationSystem, energy: number, health: number, rest: boolean): PetState => {
-  const t = pet.adventure.active!;
+  const t = activeTrip(pet, system)!;
   return { ...pet, adventure: { ...pet.adventure, active: { ...t, revision: t.revision + 1, energySpent: Math.max(0, (t.energySpent ?? 0) - energy), healthLost: Math.max(0, (t.healthLost ?? 0) - health), rested: t.rested || rest } } };
 };
 export const rescueExploration = (pet: PetState, system: ExplorationSystem, id: string, revision: number, now = Date.now()): PetState => {

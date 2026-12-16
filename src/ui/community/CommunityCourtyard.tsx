@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Check, ChevronRight, Clock3, Gamepad2, Gift, HandHeart, Heart, History, MessageCircle, Sparkles, Utensils, Zap } from 'lucide-react';
 import type { ItemId, ItemRegistry, PetState } from '../../core/petTypes';
 import { playSfx } from '../../core/audio';
+import { getOutdoorPlayMood, weatherInfo } from '../../core/weather';
 import type { InstalledPetModSummary } from '../../core/mod';
 import type { CourtyardAction, CourtyardContext, CourtyardRequest } from '../../core/courtyardTypes';
 import { advanceCourtyard, claimCourtyardGifts, getCourtyardGreeting, getCourtyardInteractionReason, getCourtyardShareInfo, getCourtyardTime,
@@ -23,7 +24,6 @@ import '../../styles/courtyard.css';
 
 const positions = [{ x: 25, y: 64 }, { x: 50, y: 77 }, { x: 76, y: 62 }];
 const actionIcons = { chat: MessageCircle, play: Gamepad2, share: Utensils, help: HandHeart };
-const actionDescriptions = { chat: '说说今天的小事 · 熟悉度 +2', play: '一起轻松玩一会儿 · 心情 +10 · 熟悉度 +5', share: '送出一份料理 · 收到一件回礼', help: '搭把手做点小事 · 心心 +10 · 熟悉度 +4' };
 const remainingLabel = (ms: number) => {
   const minutes = Math.max(0, Math.ceil(ms / 60000));
   return minutes >= 60 ? `${Math.floor(minutes / 60)}小时${minutes % 60}分` : `${minutes}分钟`;
@@ -100,6 +100,8 @@ export const CommunityCourtyard = ({ pet, actorId, installedMods, update, onBack
   }).sort((a, b) => Number(b.info.favorite) - Number(a.info.favorite) || rarityOrder.indexOf(b.info.rarity) - rarityOrder.indexOf(a.info.rarity) || name(a.id).localeCompare(name(b.id))) : [];
   const history = neighbor && view === 'history' ? getLocalCourtyardHistory(pet).filter(entry => entry.neighborId === neighbor.id) : [];
   const result = neighbor && last?.neighborId === neighbor.id ? last : undefined;
+  const playMood = getOutdoorPlayMood(pet.weather);
+  const actionDescriptions = { chat: '说说今天的小事 · 熟悉度 +2', play: `${weatherInfo[pet.weather].label} · 心情 +${playMood} · 熟悉度 +5`, share: '送出一份料理 · 收到一件回礼', help: '搭把手做点小事 · 心心 +10 · 熟悉度 +4' };
 
   return <section className="community-page courtyard-page">
     <header className="community-header"><button type="button" className="icon-button" onClick={onBack} aria-label="返回小窝"><ArrowLeft /></button><div><small>让相遇成为日常</small><h2>社区小院</h2></div><span className="community-energy" aria-label={`体力 ${formatInteger(pet.energy)}/${getPetEnergyCap(pet)}`}><Zap size={16} />{formatInteger(pet.energy)}/{getPetEnergyCap(pet)}</span></header>
@@ -112,7 +114,7 @@ export const CommunityCourtyard = ({ pet, actorId, installedMods, update, onBack
           <span className="courtyard-neighbor-portrait"><img src={actor.portrait} alt="" /></span><strong>{actor.name}</strong><small>{done === 4 ? <><Check size={12} />今天相处过啦</> : <><MessageCircle size={12} />点一下聊聊 · {done}/4</>}</small>
         </button>;
       })}
-    </div><footer><MessageCircle size={16} /><span>点击邻居开始互动。每位邻居的四项互动每天各一次，凌晨 5 点重置。</span></footer></div>
+    </div><footer><MessageCircle size={16} /><span>{playMood > 10 && `${weatherInfo[pet.weather].label}适合一起玩，心情额外 +${playMood - 10}。 `}点击邻居开始互动。每位邻居的四项互动每天各一次，凌晨 5 点重置。</span></footer></div>
     {notice && <p className="courtyard-notice" role="status">{notice}</p>}
     {!unlocked && <p className="courtyard-notice">完成第一次踩点后，小院会免费开放。</p>}
     {unlocked && state.rotationId && !visitors.length && <p className="courtyard-notice">这一轮暂时没有可见的邻居，下一轮再来看看吧。新加入的角色会从下一轮开始参与来访。</p>}

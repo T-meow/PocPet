@@ -1,0 +1,50 @@
+.sky-rain { animation: sky-fall .8s linear infinite; }
+.sky-drift { animation: sky-drift 6s ease-in-out infinite alternate; }
+.sky-meteor { animation: sky-shoot 5.2s linear infinite; }
+@keyframes sky-fall { to { transform: translateY(76px); } }
+@keyframes sky-drift { from { transform: translateX(-18px); } to { transform: translateX(16px); } }
+@keyframes sky-shoot {
+  0% { opacity: 0; transform: translate(110px,-46px); }
+  6%, 18% { opacity: 1; }
+  26%, 100% { opacity: 0; transform: translate(-116px,48px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sky-rain, .sky-drift, .sky-meteor { animation: none; }
+}
+.ui-v2-app .dialog-shell.environment-details-modal {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  max-width: 560px;
+  max-height: 100%;
+  overflow: hidden;
+  padding: 18px;
+}
+.environment-details-modal > .dialog-header { flex: none; }
+.environment-details-modal .environment-details-list {
+  display: block;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  margin: 14px 0 0;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+}
+.environment-details-modal .environment-details-list section { padding: 13px; margin-bottom: 12px; }
+.environment-details-modal h3 { flex-wrap: wrap; }
+.weather-report h3 small, .weather-guide h3 button { margin-left: auto; font-size: 12px; color: #537662; }
+.weather-upcoming { display: flex; text-align: center; line-height: 1.45; }
+.weather-upcoming > div { flex: 1; min-width: 0; color: #486b75; font-size: 13px; }
+.weather-upcoming > div + div { border-left: 1px solid #dce5e7; }
+.weather-upcoming small { display: block; font-size: 11px; }
+.weather-upcoming svg { display: block; margin: 7px auto 4px; }
+.weather-guide > svg { display: block; width: 100%; height: auto; border-radius: 12px; overflow: hidden; }
+.weather-picker { display: flex; flex-wrap: wrap; margin: 6px -2px 0; }
+.weather-picker button { flex: auto; margin: 3px 2px; padding: 6px 8px; min-height: 36px; border: 1px solid #ccdfe0; border-radius: 12px; color: #42605e; background: #fff; font-size: 12px; cursor: pointer; }
+.weather-picker button[aria-pressed=true] { background: #416e63; border-color: #416e63; color: white; }
+.weather-fish { display: flex; align-items: center; flex-wrap: wrap; color: #41656b; font-size: 13px; line-height: 1.6; padding: 7px 0; }
+.weather-fish svg { flex: none; margin-right: 6px; }
+.weather-fish small { width: 100%; font-size: 12px; color: #4b7167; }

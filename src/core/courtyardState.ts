@@ -19,7 +19,7 @@ export const normalizeCourtyardReceipt = (raw: unknown): CourtyardReceipt | unde
   if (!text(value.id, 256) || !count(value.sequence) || !count(value.at, 8.64e15) || !isCourtyardNeighborId(value.neighborId) || !courtyardActions.includes(action)) return undefined;
   return { id: text(value.id, 256), sequence: count(value.sequence), at: count(value.at, 8.64e15), neighborId: value.neighborId,
     neighborName: text(value.neighborName, 64), action, title: text(value.title, 64), text: text(value.text, 1200),
-    points: count(value.points, 12), energy: count(value.energy, 10), mood: count(value.mood, 10), hearts: count(value.hearts, 10),
+    points: count(value.points, 12), energy: count(value.energy, 10), mood: count(value.mood, 18), hearts: count(value.hearts, 10),
     ...(typeof value.foodId === 'string' && isBuiltinItemId(value.foodId) ? { foodId: value.foodId } : {}), ...(typeof value.rewardId === 'string' && isBuiltinItemId(value.rewardId) ? { rewardId: value.rewardId } : {}),
     ...(value.premium === true ? { premium: true } : {}), ...(value.pending === true ? { pending: true } : {}) };
 };

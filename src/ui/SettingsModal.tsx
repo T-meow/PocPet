@@ -64,7 +64,6 @@ interface SettingsModalProps {
   cloudUsedFallback: boolean;
   cloudBusy: ToyCloudBusyAction;
   cloudReminderEnabled: boolean;
-  cloudReminderDue: boolean;
   hasLatestYearReview: boolean;
   shareBusy: 'profile' | 'year' | null;
   shareDetails?: { base64?: string; url: string };
@@ -129,7 +128,6 @@ export const SettingsModal = ({
   cloudUsedFallback,
   cloudBusy,
   cloudReminderEnabled,
-  cloudReminderDue,
   hasLatestYearReview,
   shareBusy,
   shareDetails,

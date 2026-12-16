@@ -4,6 +4,12 @@ use tauri::Manager;
 static WRITE_LOCK: Mutex<()> = Mutex::new(());
 
 fn directory(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    // The development WebView has a different origin, but Tauri uses the same app ID.
+    if cfg!(debug_assertions) {
+        return app.path().data_dir()
+            .map(|path| path.join("FrostForge/pocpet/saves/development/backups"))
+            .map_err(|e| e.to_string());
+    }
     app.path().app_local_data_dir().map(|path| path.join("backups")).map_err(|e| e.to_string())
 }
 
@@ -152,10 +158,31 @@ fn write_backup_in(dir: &Path, snapshot: &str) -> Result<(), String> {
 mod tests {
     use super::*;
 
+    fn test_directory(case: &str) -> PathBuf {
+        // Keep fixtures beside the test binary, away from the player profile and system temp.
+        let binary = std::env::current_exe().unwrap();
+        let unique = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let dir = binary.parent().unwrap().join(format!("pocpet-{case}-test-{unique}"));
+        fs::create_dir(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn accepts_the_current_compact_save_for_recent_and_daily_backups() {
+        let text = include_str!("../../docs/test-saves/full-facilities.pocpet.json");
+        assert!(is_recent_save_text(text));
+        let dir = test_directory("compact");
+        let snapshot = serde_json::json!({"dateKey": "2026-12-16", "text": text}).to_string();
+        write_recent_in(&dir, text).unwrap();
+        write_backup_in(&dir, &snapshot).unwrap();
+        assert_eq!(read_recent_in(&dir).unwrap().files, vec![text]);
+        assert_eq!(read_backup_in(&dir).unwrap().files, vec![snapshot]);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
     #[test]
     fn recent_saves_survive_partial_writes_and_keep_an_independent_previous_copy() {
-        let unique = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-        let dir = std::env::temp_dir().join(format!("pocpet-recent-test-{unique}"));
+        let dir = test_directory("recent");
         let fixture: serde_json::Value = serde_json::from_str(include_str!("../../scripts/fixtures/pocpet-1.8.0-backup.json")).unwrap();
         let first = fixture["text"].as_str().unwrap();
         let mut changed: serde_json::Value = serde_json::from_str(first).unwrap();
@@ -192,8 +219,7 @@ mod tests {
     fn accepts_current_frontend_json_and_replaces_the_same_day() {
         // Captured from createSaveFileText, rather than a hand-written format stub.
         let fixture = include_str!("../../scripts/fixtures/pocpet-1.8.0-backup.json");
-        let unique = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-        let dir = std::env::temp_dir().join(format!("pocpet-backup-json-test-{unique}"));
+        let dir = test_directory("backup-json");
         let mut snapshot: serde_json::Value = serde_json::from_str(fixture).unwrap();
         write_backup_in(&dir, fixture).unwrap();
         let latest = dir.join("pocpet-auto-backup.pocpet");
@@ -249,8 +275,7 @@ mod tests {
 
     #[test]
     fn retains_seven_dates_and_preserves_file_when_write_fails() {
-        let unique = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-        let dir = std::env::temp_dir().join(format!("pocpet-backup-test-{unique}"));
+        let dir = test_directory("backup");
         for day in 1..=9 {
             let snapshot = serde_json::json!({"dateKey": format!("2026-09-{day:02}"), "text": format!("POCPET-SAVE-v2:{day}")});
             write_backup_in(&dir, &snapshot.to_string()).unwrap();
@@ -267,8 +292,7 @@ mod tests {
 
     #[test]
     fn unreadable_history_does_not_hide_other_files_or_block_next_backup() {
-        let unique = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-        let dir = std::env::temp_dir().join(format!("pocpet-backup-read-test-{unique}"));
+        let dir = test_directory("backup-read");
         let snapshot = serde_json::json!({"dateKey": "2026-09-01", "text": "POCPET-SAVE-v2:first"});
         write_backup_in(&dir, &snapshot.to_string()).unwrap();
         let bad_file = dir.join("daily-2026-09-02.json");

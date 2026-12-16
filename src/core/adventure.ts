@@ -20,7 +20,7 @@ import { inventoryItemLimit } from './saveMetadata';
 import { hashString } from './utils';
 import { getEffectiveDailyDateKey } from './gameClock';
 import { getDailyResetDateKey } from './dailyReset';
-import { completeValleyQuest, getValleyQuestReason, isValleyQuest, valleyQuests, valleyQuestIds } from './valleyQuests';
+import { completeValleyQuest, getValleyQuestReason, isValleyQuest, valleyQuests } from './valleyQuests';
 import { spendToolUse } from './toolDurability';
 import { advanceExplorationBudget, getExplorationBudget, spendExplorationHarvest, settleExplorationLoot } from './explorationBudget';
 import { getDecorationEffects } from './decorationEffects';

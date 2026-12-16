@@ -1,16 +1,15 @@
-import { useId } from 'react';
+import type { WeatherType } from '../../core/petTypes';
+import { WeatherSky, WeatherAir } from '../WeatherScene';
 import type { WaterId } from '../../core/communityTypes';
 
 export type FishingScenePhase = 'ready' | 'waiting' | 'biting' | 'reeling' | 'idle' | 'caught';
-export const FishingSceneArt = ({ water, portrait, name, phase, rodIcon, reelTick = 0 }: {
+export const FishingSceneArt = ({ water, portrait, name, phase, rodIcon, reelTick = 0, weather, night }: {
+  weather: WeatherType; night: boolean;
   water: WaterId; portrait?: string; name: string; phase: FishingScenePhase; rodIcon: string; reelTick?: number;
 }) => {
-  const sky = useId().replace(/:/g, '');
   return <div className="fishing-scene" data-water={water} data-phase={phase} role="img" aria-label={`${name}在水边钓鱼${phase === 'biting' ? '，鱼儿上钩了' : ''}`}>
     <svg viewBox="0 0 600 360" aria-hidden="true" className="fishing-scene-layer">
-      <defs><linearGradient id={sky} x2="0" y2="1"><stop stopColor="var(--fishing-sky)" /><stop offset="1" stopColor="#f6f3da" /></linearGradient></defs>
-      <rect width="600" height="360" fill={`url(#${sky})`} />
-      <circle cx="474" cy="62" r="27" fill="#fff9cf" opacity=".9" />
+      <WeatherSky width={600} height={170} weather={weather} night={night} />
       <path d="M0 146Q85 49 172 110T330 92T600 129V211H0Z" fill="var(--fishing-far)" />
       <path d="M0 178Q130 113 251 164T600 152V360H0Z" fill="var(--fishing-water)" />
       <path d="M225 197Q285 180 338 190M400 158h67M513 223h57M328 326h76" fill="none" stroke="#effcff" strokeWidth="3" strokeLinecap="round" opacity=".65" />
@@ -23,6 +22,8 @@ export const FishingSceneArt = ({ water, portrait, name, phase, rodIcon, reelTic
       <path d="M32 254L252 240L314 270L83 291Z" fill="#c8a276" stroke="#9b805f" strokeWidth="3" />
       <path d="M83 291L314 270V285L83 309Z" fill="#a78460" />
       <path d="M102 308v39M278 288v42M73 269l217-12M115 279l196-13" stroke="#9b805f" strokeWidth="5" />
+      {night && <rect width="600" y="145" height="215" fill="#263660" opacity=".24" />}
+      <WeatherAir width={600} height={360} weather={weather} />
       <g className="fishing-rod-motion" key={reelTick}>
         <path d="M392 116Q411 177 437 246" fill="none" stroke="#f8f5df" strokeWidth="1.7" />
         <image href={rodIcon} x="176" y="68" width="240" height="216" preserveAspectRatio="xMidYMid meet" />

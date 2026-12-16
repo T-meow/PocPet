@@ -11,7 +11,7 @@ interface Props {
 export const CommunityMarketArt = ({ market, iconFor, nameFor, visitor }: Props) => {
   const capacity = marketSlotCount(market.level), rows = Math.max(2, capacity / 3), rowHeight = 252 / rows;
   const generous = visitor?.customer === 'generous';
-  return <svg className="community-production-art community-market-art" viewBox="0 0 1000 700" preserveAspectRatio="xMidYMid meet" role="group" aria-label="小摊货架">
+  return <svg className="community-market-art" viewBox="0 0 1000 700" preserveAspectRatio="xMidYMid meet" role="group" aria-label="小摊货架">
     <circle cx="796" cy="94" r="40" fill="#fff0c5" /><g fill="#fff" opacity=".65"><path d="M151 115c-12-23 10-41 30-25 6-36 61-39 67-3 34-8 46 18 29 28Z" /><path d="M586 79c-9-19 8-33 26-20 15-32 51-18 52 8 23-7 32 11 20 20H588Z" /></g>
     <path d="M0 292q190-131 345-66t323-21 332 59v446H0Z" fill="#d2d6c4" /><path d="M0 368q217-84 502-26t498-38v406H0Z" fill="#eee0c7" /><path d="M0 599q314-115 574-13t426-11v125H0Z" fill="#e3d3b8" />
     <path d="M88 370V224m814 138V211" stroke="#a48b70" strokeWidth="15" strokeLinecap="round" /><path d="M16 280q-11-64 41-74-3-61 54-57 43-28 69 18 57 9 44 66 10 47-59 53Z" fill="#aebb9c" /><path d="M830 267q-32-37 5-66 0-50 57-49 35-28 60 20 55-3 48 53 16 43-47 58Z" fill="#bda99d" />

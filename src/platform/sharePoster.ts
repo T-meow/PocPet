@@ -1,4 +1,4 @@
-import { getGachaRewardItems, type GachaResult, type YearReview, type YearlyCareActionKey } from '../core/pet';
+import { getGachaRewardItems, type GachaResult, type YearReview } from '../core/pet';
 import { getGachaRewardContentLabels, getGachaRewardLabel } from '../ui/gachaRewards';
 import { createGachaCardData, createPetProfileCardData, type PetProfileCardData } from '../core/shareCards';
 import type { GachaMachine, PetState } from '../core/pet';
@@ -333,9 +333,6 @@ export const createPetProfilePoster = async ({ pet, petImageUrl, qrCodeDataUrl, 
   await drawFooter(context, qrCodeDataUrl);
   return canvasToJpeg(canvas);
 };
-
-const getCareActionLabel = (action?: YearlyCareActionKey) =>
-  action ? t(`ui.yearReview.actions.${action}`) : t('ui.yearReview.noTopCareAction');
 
 export const createYearReviewPoster = async ({ petName, review, petImageUrl, qrCodeDataUrl }: YearReviewPosterOptions) => {
   return createMemoryPoster(createReviewAlbumData(petName, review), petImageUrl, qrCodeDataUrl);

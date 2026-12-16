@@ -1,4 +1,5 @@
 import type { ItemId, PetState } from './petTypes';
+import { getOutdoorPlayMood } from './weather';
 import type { CourtyardContext, CourtyardNeighbor, CourtyardReceipt, CourtyardRequest } from './courtyardTypes';
 import { courtyardActionBits, courtyardActions, courtyardEnergyCosts, courtyardEvents, courtyardFamiliarityTier, courtyardGiftChances,
   courtyardGreetings, courtyardOrdinaryItems, courtyardPremiumGifts, courtyardRefreshHours, courtyardResponses, courtyardSharePoints, courtyardVisitorLimit } from './courtyardData';
@@ -127,7 +128,7 @@ export const interactCourtyard = (pet: PetState, context: CourtyardContext, requ
   const state = pet.community.courtyard;
   if (state.interactionsCount >= Number.MAX_SAFE_INTEGER || gift && (state.pendingGifts[gift.itemId] ?? 0) >= Number.MAX_SAFE_INTEGER) return pet;
   const points = share?.points ?? ({ chat: 2, play: 5, help: 4, share: 0 }[request.action]);
-  const energy = courtyardEnergyCosts[request.action], mood = request.action === 'play' ? clampStat(pet.mood + 10, getPetStatCap(pet, 'mood')) - pet.mood : 0;
+  const energy = courtyardEnergyCosts[request.action], mood = request.action === 'play' ? clampStat(pet.mood + getOutdoorPlayMood(pet.weather), getPetStatCap(pet, 'mood')) - pet.mood : 0;
   let inventory = share ? removeInventoryItem(pet.inventory, request.foodId!, 1) : pet.inventory;
   const pendingGifts = { ...state.pendingGifts };
   const pending = Boolean(gift && (inventory[gift.itemId] ?? 0) >= inventoryItemLimit);

@@ -1,7 +1,6 @@
 import { t } from '../i18n';
 import { addInventoryItem } from './items';
 import { applyHeartGain, claimAchievementDailyStipendWithResult, getAchievementEffects, incrementAchievementDateReward, recordEarnedCoins, recordEarnedHearts } from './achievements';
-import { getDailyResetDateKey } from './dailyReset';
 import { getDailyDateKeyTime, getEffectiveDailyDateKey } from './gameClock';
 import { clampCoins } from './petStats';
 import type { ItemId, PetBirthday, PetCalendarDate, PetState } from './petTypes';

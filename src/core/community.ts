@@ -10,6 +10,8 @@ import { recordMuseumEvent } from './museumEvents';
 import type { CommunityCrop, CommunityRoute } from './communityTypes';
 import { communityCrops, getCropUnlockReason, type CropId } from './foodCatalog';
 import { getToolUsesLeft, spendToolUse } from './toolDurability';
+import { waterCrop } from './cropWater';
+import { getWeatherForDate } from './weather';
 import { getDecorationEffects } from './decorationEffects';
 import { clampCoins } from './petStats';
 import { canDoFarmWork, finishFarmNeighborAction, type FarmNeighborCandidates } from './farmNeighbor';
@@ -42,7 +44,13 @@ export const plantCommunityCrop = (pet: PetState, plotId: number, id: keyof type
   const plot = c.plots.find(plot => plot.id === plotId);
   if (!definition || !plot || !canDoFarmWork(pet, now) || !c.gardenBuilt || plot.crop || getCropUnlockReason(pet, id) || (pet.inventory[definition.seed] ?? 0) < 1) return pet;
   const plantedAt = Math.max(now, pet.lastUpdatedAt);
-  return finishFarmNeighborAction({ ...setPlotCrop(pet, plotId, { id, plantedAt, readyAt: plantedAt + Math.round(definition.hours * 3600000 * (1 - getDecorationEffects(pet).creek_fountain / 100)) }), inventory: removeInventoryItem(pet.inventory, definition.seed), recentEvent: `第 ${plotId} 块菜地种下了一份期待。成熟后会一直等你，不会因离线枯萎。` }, '播种', now, neighbors);
+  const crop = { id, plantedAt, readyAt: plantedAt + Math.round(definition.hours * 3600000 * (1 - getDecorationEffects(pet).creek_fountain / 100)) };
+  const raining = getWeatherForDate(plantedAt) === 'rainy';
+  return finishFarmNeighborAction({
+    ...setPlotCrop(pet, plotId, raining ? waterCrop(crop, plantedAt) : crop),
+    inventory: removeInventoryItem(pet.inventory, definition.seed),
+    recentEvent: `第 ${plotId} 块菜地种下了一份期待。${raining ? '雨水已经浇透了土壤，水壶耐久不变。' : '成熟后会一直等你，不会因离线枯萎。'}`,
+  }, '播种', now, neighbors);
 };
 export const plantCommunityCrops = (pet: PetState, seeds: { plotId: number; cropId: CropId }[], now = Date.now(), neighbors?: FarmNeighborCandidates): PetState => {
   let planted = 0;
@@ -60,8 +68,7 @@ export const careCommunityCrop = (pet: PetState, plotId: number, plantedAt: numb
     if (crop.watered) return pet;
     const use = spendToolUse(pet, 'field_watering_can');
     if (!use) return pet;
-    const readyAt = Math.max(now, pet.lastUpdatedAt, crop.readyAt - communityCrops[crop.id].hours * 3600000 * .2);
-    return finishFarmNeighborAction({ ...setPlotCrop(use.pet, plotId, { ...crop, watered: true, readyAt: Math.min(crop.readyAt, readyAt) }), recentEvent: `第 ${plotId} 块菜地浇水完成，本轮已缩短生长时间。浇水壶耐久 −1${use.broken ? '，这只壶已用尽' : ''}。` }, '浇水', now, neighbors);
+    return finishFarmNeighborAction({ ...setPlotCrop(use.pet, plotId, waterCrop(crop, Math.max(now, pet.lastUpdatedAt))), recentEvent: `第 ${plotId} 块菜地浇水完成，本轮已缩短生长时间。浇水壶耐久 −1${use.broken ? '，这只壶已用尽' : ''}。` }, '浇水', now, neighbors);
   }
   if (action !== 'fertilize' || crop.fertilized || !(pet.inventory.nutrient_compost ?? 0)) return pet;
   return finishFarmNeighborAction({ ...setPlotCrop(pet, plotId, { ...crop, fertilized: true }), inventory: removeInventoryItem(pet.inventory, 'nutrient_compost'), recentEvent: `第 ${plotId} 块菜地施入营养堆肥 ×1，本轮收获 +1 份。` }, '施肥', now, neighbors);

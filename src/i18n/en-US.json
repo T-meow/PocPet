@@ -19,6 +19,24 @@
     },
     "editionNotice": {
       "title": "PocPet {version} is here!",
+      "releaseNotes": {
+        "subtitle": "Play in the sun, fish in the rain, and watch for shooting stars.",
+        "weatherTitle": "Check the forecast before heading out",
+        "weatherAdvice": "The weather changes at 05:00, 12:00, and 19:00. Tap the weather icon at home to see the next three forecasts or preview all seven kinds of weather.",
+        "homeTitle": "A new view from home",
+        "homeAdvice": "Wooden floors, bookshelves, and warm lamps frame a view that changes with the seasons and time of day. Sunny courtyard play gives 5 extra mood. Morning rain may bring an afternoon rainbow.",
+        "fishingTitle": "Rain waters crops, shooting stars bring fish",
+        "fishingAdvice": "Rain waters crops even while you’re away and saves watering can durability. Some fish bite more often in rain and fog. Look for ornamental fish during meteor showers.",
+        "orchardTitle": "Five trees in one orchard",
+        "orchardAdvice": "Tap a tree to see its fruit or tend it. Plant several saplings, water trees, apply regular fertilizer to ordinary trees, or harvest in batches. Fruit stays on the tree if storage is full.",
+        "interfaceTitle": "More room on small screens",
+        "interfaceAdvice": "We adjusted the outpost, farm, and focus layouts and fixed cramped courtyard dialogs, oversized memory pictures, and incorrect ingredient names in the orchard.",
+        "previousTitle": "Looking back at v2.5.3",
+        "previousAdvice": "The last update pinned weekly requests, added tracking at home, and improved museum previews and trip preparation.",
+        "saveAdvice": "Export a backup before updating. Save a separate copy afterward in Settings → Save & Recovery.",
+        "formatTimeline": "Saves from 1.9.0 onward are supported. Open new saves with 2.5.0 or later.",
+        "closing": "What’s the weather like outside your window?"
+      },
       "subtitle": "Helping neighbors, good food, and more everyday fun!",
       "farmTitle": "Neighbors can lend a hand on the farm!",
       "farmAdvice": "Spend 600 hearts to hire help for 7 game days, with the hiring day counting as day 1. Keep planting, caring for animals, and harvesting with a tap while your companion is busy. Animal care uses no companion energy while help is active. Hire again manually after the service expires.",
@@ -1035,7 +1053,10 @@
         "sunny": "New growth cycle time -5%",
         "cloudy": "Bonus harvest chance +5%",
         "rainy": "Watering time reduction +5%",
-        "breezy": "New growth cycle time -3%"
+        "breezy": "New growth cycle time -3%",
+        "foggy": "Watering reduces growth time by an extra 3%",
+        "rainbow": "Extra yield chance at maturity +25%",
+        "meteor": "Extra yield chance at maturity +15%"
       },
       "seasonEffects": {
         "spring": "New growth cycle time -10%",
@@ -1305,15 +1326,27 @@
     "weather": {
       "sunny": {
         "label": "Sunny",
-        "summary": "Good sunlight slows mood decay a little, and the extra play mood scales with the stat cap."
+        "summary": "Courtyard play gives 15 mood, 5 more than usual. Mood also drops more slowly."
       },
       "cloudy": {
         "label": "Cloudy",
-        "summary": "Stable weather with no extra effect."
+        "summary": "Trees that ripen under cloudy skies have a better chance of yielding extra fruit."
       },
       "rainy": {
         "label": "Rainy",
-        "summary": "Rain makes messes easier; the extra cleaning effect scales with the stat cap, and work earns 4 fewer coins."
+        "summary": "Rain waters crops for free and attracts certain fish. Cleanliness drops faster, cleaning is more effective, and work pays 4 fewer coins."
+      },
+      "foggy": {
+        "label": "Fog",
+        "summary": "Watering trees saves more time, and some fish are easier to catch."
+      },
+      "rainbow": {
+        "label": "Rainbow",
+        "summary": "A rainbow after the morning rain! Playing with a neighbor in the courtyard gives 18 mood."
+      },
+      "meteor": {
+        "label": "Meteor shower",
+        "summary": "Ornamental fish are more common in all four fishing spots tonight. Gold crown odds are unchanged."
       },
       "breezy": {
         "label": "Breezy",
@@ -1446,6 +1479,18 @@
         "{name} rested in the breeze and looked more relaxed than before.",
         "{name} noticed scents in the wind and seriously patrolled the room.",
         "{name} watched the curtains sway in the breeze, tail moving just as slowly."
+      ],
+      "foggy": [
+        "{name} drew a circle on the misty glass and peered through it.",
+        "{name} waited by the window for the hills to emerge from the fog."
+      ],
+      "rainbow": [
+        "{name} kept losing count of the colors in the rainbow.",
+        "{name} saved you the best spot by the window to see the rainbow."
+      ],
+      "meteor": [
+        "{name} made a quiet wish as the shooting stars went by.",
+        "{name} kept watching the stars, even through a big yawn."
       ]
     },
     "offlineEvent": {

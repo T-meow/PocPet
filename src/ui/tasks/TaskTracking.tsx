@@ -5,6 +5,7 @@ import type { MuseumRegion } from '../../core/museumData';
 import type { ProjectTheme } from '../../core/communityProjectData';
 import type { ActivePage } from '../app/useAppNavigation';
 import { taskProgress, type Destination } from './taskProgress';
+import { getSaveStorage } from '../../platform/saveStorage';
 import '../../styles/task-tracking.css';
 
 type View = { region: MuseumRegion | ''; filter: 'all' | 'active' | 'available' | 'done' };
@@ -16,7 +17,7 @@ type Routes = {
 const preferenceKey = (id: string) =>
   'FrostForge/pocpet/saves/' + (import.meta.env.DEV ? 'development' : 'release') + '/tracking/' + id;
 const readPin = (id: string) => {
-  try { return window.localStorage.getItem(preferenceKey(id)) ?? ''; } catch { return ''; }
+  try { return getSaveStorage().getItem(preferenceKey(id)) ?? ''; } catch { return ''; }
 };
 
 export const useTaskTracking = (pet: PetState, page: ActivePage, routes: Routes) => {
@@ -30,8 +31,8 @@ export const useTaskTracking = (pet: PetState, page: ActivePage, routes: Routes)
   const select = (key: string) => {
     setPin({ owner, key });
     try {
-      if (key) window.localStorage.setItem(preferenceKey(owner), key);
-      else window.localStorage.removeItem(preferenceKey(owner));
+      if (key) getSaveStorage().setItem(preferenceKey(owner), key);
+      else getSaveStorage().removeItem(preferenceKey(owner));
     } catch { /* The pin remains usable for this session. */ }
   };
   useEffect(() => {

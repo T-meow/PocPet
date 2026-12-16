@@ -36,7 +36,6 @@ import { campaignVisits, type CampaignVisitId } from '../core/explorationCampaig
 import { ExplorationTasks } from './ExplorationTasks';
 import '../styles/outpost.css';
 import '../styles/valley-loop.css';
-import '../styles/exploration-campaign.css';
 
 interface Props {
   pet: PetState; actorId: string; actorName: string; portrait: string; happyPortrait?: string; registry: ItemRegistry; icons: Record<string, string>;

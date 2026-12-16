@@ -1,4 +1,5 @@
 import type { PetState } from './petTypes';
+import { getSaveStorage } from '../platform/saveStorage';
 import { normalizeAdventureState } from './adventureState';
 import { normalizeCommunityState } from './communityState';
 import { normalizeCourtyardReceipt } from './courtyardState';
@@ -18,7 +19,7 @@ let cachedKey = '', cachedRaw: string | null = null, cachedHistory = emptyHistor
 
 const readHistory = (pet: PetState): LocalPetHistory => {
   try {
-    const key = keyFor(pet), raw = window.localStorage.getItem(key);
+    const key = keyFor(pet), raw = getSaveStorage().getItem(key);
     if (key === cachedKey && raw === cachedRaw) return cachedHistory;
     const value = JSON.parse(raw ?? 'null');
     const history = !value || typeof value !== 'object' || Array.isArray(value) ? emptyHistory() : {
@@ -66,7 +67,7 @@ export const persistLocalPetHistory = (pet: PetState) => {
   try {
     const history: LocalPetHistory = { tripsStarted: pet.adventure.tripsStarted, adventure: getLocalAdventureJournal(pet), market: getLocalMarketLog(pet), courtyard: getLocalCourtyardHistory(pet) };
     const key = keyFor(pet), raw = JSON.stringify(history);
-    if (!history.adventure.length && !history.market.length && !history.courtyard.length && window.localStorage.getItem(key) === null) return;
-    if (window.localStorage.getItem(key) !== raw) window.localStorage.setItem(key, raw);
+    if (!history.adventure.length && !history.market.length && !history.courtyard.length && getSaveStorage().getItem(key) === null) return;
+    if (getSaveStorage().getItem(key) !== raw) getSaveStorage().setItem(key, raw);
   } catch { /* Local reading history must never block saving actual progress. */ }
 };

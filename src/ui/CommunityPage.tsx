@@ -27,7 +27,6 @@ import { FishingDialog } from './community/FishingDialog';
 import { CommunityBoard } from './community/CommunityBoard';
 import { CommunityMarket } from './community/CommunityMarket';
 import { CommunitySceneArt } from './community/CommunitySceneArt';
-import '../styles/community.css';
 import '../styles/community-places.css';
 import '../styles/valley-loop.css';
 import { CommunityValleyProgress } from './community/CommunityValleyProgress';

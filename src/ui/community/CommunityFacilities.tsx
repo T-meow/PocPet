@@ -6,7 +6,7 @@ import type { CommunityPanelProps } from './types';
 import type { FacilityId } from '../../core/communityTypes';
 import { communityFacilityIcons } from '../../communityFacilityAssets';
 
-export const CommunityFacilities = ({ pet, update, onExplore, onShop, onAdventure, only }: CommunityPanelProps & { only?: FacilityId }) => <div className="community-facilities">{(only ? [only] : facilityIds).map(id => {
+export const CommunityFacilities = ({ pet, update, onExplore, onShop, only }: CommunityPanelProps & { only?: FacilityId }) => <div className="community-facilities">{(only ? [only] : facilityIds).map(id => {
   const state = pet.community.facilities[id], def = facilities[id], story = facilityStories[id], reason = getFacilityBuildReason(pet, id), free = !pet.timePause && canSpendCompanionTime(pet);
   const purpose = legacyPurposeLandmark(story.id), node = parseLandmarkId(purpose).node, storyDone = completedLandmark(pet.adventure, 'valley', node);
   const affordable = pet.coins >= def.coins && (pet.inventory.community_wood ?? 0) >= def.wood && (pet.inventory.community_stone ?? 0) >= def.stone;

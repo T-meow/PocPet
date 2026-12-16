@@ -1267,10 +1267,10 @@ export const PetApp = ({ initialPet, initialPersistenceError, initialActiveMod, 
       ) : activePage === 'community' ? (
         <CommunityPage key={taskVisit} taskWater={taskWater} onToggleItemFavorite={handleToggleItemFavorite} pet={pet} actorId={actorId} actorName={getSharePetName()} favoriteFoodIds={getModFavoriteFoodIds(activeMod)} installedMods={installedMods} registry={itemRegistry} itemIconMap={itemIconMap} portrait={petStatusImageMap.content} update={activities.update} onBack={tracker.trip ? tracker.back : () => setActivePage('home')} tab={communityTab} onTabChange={setCommunityTab}
           place={communityPlace} onPlaceChange={place => { setTaskWater(undefined); if (!place && tracker.trip && communityPlace && communityPlace !== 'board') { tracker.back(); return; } setCommunityPlace(place); if (place !== 'orchard') resetGardenClearConfirm(); }}
-          orchard={<GardenPage embedded pet={pet} itemIconMap={itemIconMap} onBack={handleCloseGarden}
+          orchard={<GardenPage embedded pet={pet} registry={itemRegistry} itemIconMap={itemIconMap} onBack={handleCloseGarden}
             onUnlockSlot={handleUnlockGardenSlot} onPlantTree={handlePlantTree} onRecycleSapling={handleRecycleGardenSapling}
             onWater={handleWaterTree} onFertilize={handleFertilizeTree} onNutrient={handleGardenNutrient}
-            onHarvest={handleHarvestTree} onClear={handleRequestClearGardenSlot} onUpgradeTool={handleUpgradeGardenTool}
+            onHarvest={handleHarvestTree} onClear={handleRequestClearGardenSlot} onUpgradeTool={handleUpgradeGardenTool} onBatch={gardenController.batch}
             onOpenShop={() => handleOpenShop('garden')} compensationCoins={gardenCompensationCoins}
             onClaimCompensation={hasClaimedGardenCompensation ? undefined : handleClaimGardenCompensation} />}
           onAdventure={() => handleOpenOutpost()}
@@ -1564,7 +1564,6 @@ export const PetApp = ({ initialPet, initialPersistenceError, initialActiveMod, 
           cloudUsedFallback={toyIntegration.cloudUsedFallback}
           cloudBusy={toyIntegration.cloudBusy}
           cloudReminderEnabled={toyIntegration.preferences.enabled}
-          cloudReminderDue={toyIntegration.isCloudReminderDue}
           hasLatestYearReview={Boolean(pet.latestYearReview)}
           shareBusy={shareBusy === 'profile' || shareBusy === 'year' ? shareBusy : null}
           shareDetails={toyIntegration.shareDetails}

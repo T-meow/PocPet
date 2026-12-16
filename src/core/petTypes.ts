@@ -214,7 +214,7 @@ export interface ClassicEndgameState {
 
 export type ShopCategory = 'food' | 'item' | 'care' | 'garden';
 
-export type WeatherType = 'sunny' | 'cloudy' | 'rainy' | 'breezy';
+export type WeatherType = 'sunny' | 'cloudy' | 'rainy' | 'breezy' | 'foggy' | 'rainbow' | 'meteor';
 
 export type CareActionKey = 'play' | 'clean' | 'work' | 'feed' | 'gift' | 'touch';
 

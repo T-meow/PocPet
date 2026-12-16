@@ -21,8 +21,18 @@ export const AdventureHall = ({ actor, visitors, onSelect, awayIds }: {
       <div className="exploration-hall-place"><Flag size={20} /><strong>前哨站 · 出发大厅</strong></div>
       <div className="exploration-hall-visitors"><MessageCircle size={17} />今日伙伴 · {visitors.length} 位邻居</div>
       <div className="exploration-hall-cast">
-        <div className="exploration-hall-actor exploration-hall-actor--you"><img src={actor.portrait} alt="" /><span><Compass size={16} />{actor.name}<small>同行伙伴</small></span></div>
-        {visitors.map((visitor, index) => <button className={`exploration-hall-actor exploration-hall-neighbor exploration-hall-neighbor--${index}${awayIds.includes(visitor.id) ? ' is-away' : ''}`} key={visitor.id} aria-label={`${awayIds.includes(visitor.id) ? '查看委托' : '聊聊与委托'} · ${visitor.name}`} aria-haspopup="dialog" onClick={() => onSelect(visitor.id)}><img src={visitor.portrait} alt="" /><span><MessageCircle size={16} />{visitor.name}{awayIds.includes(visitor.id) && <small>外出搜集</small>}</span></button>)}
+        <div className="exploration-hall-actor exploration-hall-actor--you">
+          <img src={actor.portrait} alt="" />
+          <span><Compass size={16} /><b title={actor.name}>{actor.name}</b><small>同行伙伴</small></span>
+        </div>
+        {visitors.map((visitor, index) => {
+          const away = awayIds.includes(visitor.id);
+          return <button type="button" className={`exploration-hall-actor exploration-hall-neighbor exploration-hall-neighbor--${index}${away ? ' is-away' : ''}`}
+            key={visitor.id} aria-label={`${away ? '查看委托' : '聊聊与委托'} · ${visitor.name}`} aria-haspopup="dialog" onClick={() => onSelect(visitor.id)}>
+            <img src={visitor.portrait} alt="" />
+            <span><MessageCircle size={16} /><b title={visitor.name}>{visitor.name}</b>{away && <small>外出搜集</small>}</span>
+          </button>;
+        })}
       </div>
     </div>
   </section>;

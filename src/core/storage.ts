@@ -7,8 +7,8 @@ import { t } from '../i18n';
 import { commitActivePetMod, getStoredPetModManifest } from './modStorage';
 import { appBuild } from '../platform/edition';
 import { cancelPendingNativeSave, queueNativeSave } from '../platform/nativeSave';
+import { getSaveStorage, petStorageKey as storageKey } from '../platform/saveStorage';
 
-const storageKey = 'pocpet.pet.v1';
 const backupStorageKey = 'pocpet.pet.v1.backup';
 const importBackupStorageKey = 'pocpet.pet.v1.import-backup';
 const corruptStorageKey = 'pocpet.pet.v1.corrupt';
@@ -54,7 +54,7 @@ const preserveCorruptRaw = (raw: string) => {
   }
 };
 
-export const hasStoredPet = () => window.localStorage.getItem(storageKey) !== null;
+export const hasStoredPet = () => getSaveStorage().getItem(storageKey) !== null;
 
 export const loadPet = (now = Date.now(), eventContext?: NeighborEventContext, fallbackName?: string, deferWrite = false): PetStorageLoadResult => {
   storageGeneration++;
@@ -63,7 +63,7 @@ export const loadPet = (now = Date.now(), eventContext?: NeighborEventContext, f
   migrationRecordWarningShown = false;
   knownPrimary = false;
   try {
-    const raw = window.localStorage.getItem(storageKey);
+    const raw = getSaveStorage().getItem(storageKey);
     expectedRaw = raw;
     persistedIdentity = getStoredSaveIdentity();
     const result = loadStoredPetJson(raw, now, eventContext, fallbackName ?? persistedIdentity?.defaultPetName);
@@ -72,18 +72,18 @@ export const loadPet = (now = Date.now(), eventContext?: NeighborEventContext, f
       try {
         const identity = getStoredSaveIdentity();
         // Capture legacy identity before a later import or role change alters the library.
-        if (window.localStorage.getItem(identityStorageKey) === null) {
+        if (getSaveStorage().getItem(identityStorageKey) === null) {
           for (const key of [backupStorageKey, upgradeStorageKey, corruptStorageKey]) {
-            const copy = window.localStorage.getItem(key);
-            if (copy && window.localStorage.getItem(`${key}.identity`) === null) writeRecoveryCopy(key, copy, identity);
+            const copy = getSaveStorage().getItem(key);
+            if (copy && getSaveStorage().getItem(`${key}.identity`) === null) writeRecoveryCopy(key, copy, identity);
           }
         }
-        if (window.localStorage.getItem(upgradeStorageKey) === null) {
+        if (getSaveStorage().getItem(upgradeStorageKey) === null) {
           pruneUpgradeCopies(raw!, now);
           writeRecoveryCopy(upgradeStorageKey, raw!, identity);
           pruneUpgradeCopies(raw!, now);
         }
-        if (window.localStorage.getItem(identityStorageKey) === null) setStoredSaveIdentity(identity);
+        if (getSaveStorage().getItem(identityStorageKey) === null) setStoredSaveIdentity(identity);
       } catch {
         // The primary is valid: allow viewing/export, but never overwrite its unpreserved bytes.
         upgradeBackupBlocked = true;
@@ -100,7 +100,7 @@ export const loadPet = (now = Date.now(), eventContext?: NeighborEventContext, f
       unsupportedSaveBlocked = true;
       return { ...result, backup: null };
     }
-    const backupResult = loadStoredPetJson(window.localStorage.getItem(backupStorageKey), now, eventContext, fallbackName);
+    const backupResult = loadStoredPetJson(getSaveStorage().getItem(backupStorageKey), now, eventContext, fallbackName);
     if (result.status === 'missing' && backupResult.status !== 'ok') return result;
     if (result.status === 'corrupt') preserveCorruptRaw(result.raw);
     return {
@@ -116,9 +116,9 @@ export const loadPet = (now = Date.now(), eventContext?: NeighborEventContext, f
 
 export const getStoredSaveIdentity = (): PocPetSaveModSummary | undefined => {
   try {
-    const raw = window.localStorage.getItem(identityStorageKey);
+    const raw = getSaveStorage().getItem(identityStorageKey);
     if (raw !== null) return readActiveModSummary(JSON.parse(raw));
-    const primary = window.localStorage.getItem(storageKey);
+    const primary = getSaveStorage().getItem(storageKey);
     if (primary) {
       try { const embedded = decodeSaveSnapshot(primary).activeMod; if (embedded) return embedded; } catch { /* Legacy data may use the existing Mod library. */ }
     }
@@ -127,13 +127,13 @@ export const getStoredSaveIdentity = (): PocPetSaveModSummary | undefined => {
 };
 export const setStoredSaveIdentity = (identity?: PocPetSaveModSummary) => {
   assertStorageUnchanged();
-  window.localStorage.setItem(identityStorageKey, JSON.stringify(identity ?? null));
+  getSaveStorage().setItem(identityStorageKey, JSON.stringify(identity ?? null));
 };
 const readRecoveryIdentity = (key: string, raw: string): PocPetSaveModSummary | undefined => {
   try {
-    const metadata = window.localStorage.getItem(`${key}.identity`);
+    const metadata = getSaveStorage().getItem(`${key}.identity`);
     if (metadata === null) {
-      return window.localStorage.getItem(identityStorageKey) === null ? getStoredSaveIdentity() : undefined;
+      return getSaveStorage().getItem(identityStorageKey) === null ? getStoredSaveIdentity() : undefined;
     }
     const stored = JSON.parse(metadata);
     return stored?.checksum === checksumText(raw) ? readActiveModSummary(stored.activeMod) : undefined;
@@ -141,11 +141,11 @@ const readRecoveryIdentity = (key: string, raw: string): PocPetSaveModSummary | 
 };
 const writeRecoveryCopy = (key: string, raw: string, identity?: PocPetSaveModSummary) => {
   const metadataKey = `${key}.identity`;
-  const previousRaw = window.localStorage.getItem(key);
-  const previousMetadata = window.localStorage.getItem(metadataKey);
+  const previousRaw = getSaveStorage().getItem(key);
+  const previousMetadata = getSaveStorage().getItem(metadataKey);
   try {
-    window.localStorage.setItem(metadataKey, JSON.stringify({ checksum: checksumText(raw), activeMod: identity ?? null }));
-    window.localStorage.setItem(key, raw);
+    getSaveStorage().setItem(metadataKey, JSON.stringify({ checksum: checksumText(raw), activeMod: identity ?? null }));
+    getSaveStorage().setItem(key, raw);
   } catch (error) {
     try {
       restoreStorageValue(key, previousRaw);
@@ -176,9 +176,9 @@ const readMigrationRecord = (raw: string | null, saveId: string): { ledger: Reco
 };
 
 const persistCurrentPet = (pet: PetState, identity?: PocPetSaveModSummary, now = Date.now()): PetState => {
-  const previousRaw = window.localStorage.getItem(storageKey);
+  const previousRaw = getSaveStorage().getItem(storageKey);
   const needsMigrationRecord = pet.saveMetadata.origin === 'legacy' && pet.saveMetadata.compensation !== 'ineligible';
-  const previousLedger = needsMigrationRecord ? window.localStorage.getItem(migrationLedgerStorageKey) : null;
+  const previousLedger = needsMigrationRecord ? getSaveStorage().getItem(migrationLedgerStorageKey) : null;
   const record = needsMigrationRecord ? readMigrationRecord(previousLedger, pet.saveMetadata.id) : undefined;
   const migrationRecordInvalid = needsMigrationRecord && !record;
   // Unknown delivery history must not grant another gift or block ordinary progress.
@@ -188,8 +188,8 @@ const persistCurrentPet = (pet: PetState, identity?: PocPetSaveModSummary, now =
   const raw = createSaveFileText(next, identity, now);
   const nextLedger = record && prepared.delivered ? JSON.stringify({ ...record.ledger, [next.saveMetadata.id]: { delivered: prepared.delivered } }) : previousLedger;
   try {
-    window.localStorage.setItem(storageKey, raw);
-    if (nextLedger !== previousLedger && nextLedger !== null) window.localStorage.setItem(migrationLedgerStorageKey, nextLedger);
+    getSaveStorage().setItem(storageKey, raw);
+    if (nextLedger !== previousLedger && nextLedger !== null) getSaveStorage().setItem(migrationLedgerStorageKey, nextLedger);
   } catch (error) {
     try {
       restoreStorageValue(storageKey, previousRaw);
@@ -217,8 +217,8 @@ const persistCurrentPet = (pet: PetState, identity?: PocPetSaveModSummary, now =
 const recoveryStorageKeys = () => {
   const keys = new Set([backupStorageKey, upgradeStorageKey, corruptStorageKey]);
   try {
-    for (let index = 0; index < window.localStorage.length; index++) {
-      const key = window.localStorage.key(index);
+    for (let index = 0; index < getSaveStorage().length; index++) {
+      const key = getSaveStorage().key(index);
       if (key && (upgradePattern.test(key) || (key.startsWith(formatBackupStoragePrefix) && !key.endsWith('.identity')))) keys.add(key);
     }
   } catch { /* Known keys and independent backup stores can still be checked. */ }
@@ -226,7 +226,7 @@ const recoveryStorageKeys = () => {
 };
 export const getStoredRecoveryCopies = () => recoveryStorageKeys()
   .flatMap((key) => {
-    try { const raw = window.localStorage.getItem(key); return raw ? [{ key, raw, activeMod: readRecoveryIdentity(key, raw) }] : []; } catch { return []; }
+    try { const raw = getSaveStorage().getItem(key); return raw ? [{ key, raw, activeMod: readRecoveryIdentity(key, raw) }] : []; } catch { return []; }
   });
 
 // Never rotate another playthrough, a future recovery point, or unreadable
@@ -237,7 +237,7 @@ const pruneUpgradeCopies = (primary: string, now: number) => {
   const snapshot = decodeSaveSnapshot(primary);
   const stamp = (value: typeof snapshot) => value.exportedAt ? Date.parse(value.exportedAt) : value.pet.lastUpdatedAt;
   const copies = keys.flatMap(key => {
-    const raw = window.localStorage.getItem(key);
+    const raw = getSaveStorage().getItem(key);
     if (!raw) return [];
     try {
       const copy = decodeSaveSnapshot(raw);
@@ -247,26 +247,26 @@ const pruneUpgradeCopies = (primary: string, now: number) => {
     } catch { return []; }
   }).sort((a, b) => Number(b.key === upgradeStorageKey) - Number(a.key === upgradeStorageKey) || b.time - a.time);
   for (const { key, raw } of copies.slice(upgradeLimit)) {
-    if (window.localStorage.getItem(storageKey) !== primary || window.localStorage.getItem(key) !== raw) return;
-    window.localStorage.removeItem(key);
-    window.localStorage.removeItem(key + '.identity');
+    if (getSaveStorage().getItem(storageKey) !== primary || getSaveStorage().getItem(key) !== raw) return;
+    getSaveStorage().removeItem(key);
+    getSaveStorage().removeItem(key + '.identity');
   }
 };
 
 export const retryUpgradeBackup = () => {
-  if (!upgradeBackupBlocked || !expectedRaw || window.localStorage.getItem(storageKey) !== expectedRaw) return false;
+  if (!upgradeBackupBlocked || !expectedRaw || getSaveStorage().getItem(storageKey) !== expectedRaw) return false;
   const raw = expectedRaw;
   const identity = getStoredSaveIdentity();
-  if (window.localStorage.getItem(upgradeStorageKey) === null) writeRecoveryCopy(upgradeStorageKey, raw, identity);
-  if (window.localStorage.getItem(identityStorageKey) === null) window.localStorage.setItem(identityStorageKey, JSON.stringify(identity ?? null));
-  if (window.localStorage.getItem(storageKey) !== raw) return false;
+  if (getSaveStorage().getItem(upgradeStorageKey) === null) writeRecoveryCopy(upgradeStorageKey, raw, identity);
+  if (getSaveStorage().getItem(identityStorageKey) === null) getSaveStorage().setItem(identityStorageKey, JSON.stringify(identity ?? null));
+  if (getSaveStorage().getItem(storageKey) !== raw) return false;
   upgradeBackupBlocked = false;
   return true;
 };
 export const assertStorageUnchanged = () => {
   if (unsupportedSaveBlocked) throw new UnsupportedSaveVersionError(t('ui.settings.save.newerVersion'));
   if (upgradeBackupBlocked) throw new Error('upgrade-backup-blocked');
-  const raw = window.localStorage.getItem(storageKey);
+  const raw = getSaveStorage().getItem(storageKey);
   if (expectedRaw !== undefined && raw !== expectedRaw) throw new Error('storage-conflict');
   return raw;
 };
@@ -281,15 +281,15 @@ export const backupCurrentPet = () => {
 
 export const saveImportBackup = (saveText: string) => {
   assertStorageUnchanged();
-  window.localStorage.setItem(importBackupStorageKey, saveText);
+  getSaveStorage().setItem(importBackupStorageKey, saveText);
 };
 
-export const getImportBackup = () => window.localStorage.getItem(importBackupStorageKey);
+export const getImportBackup = () => getSaveStorage().getItem(importBackupStorageKey);
 
 const mirrorCurrentPet = (immediate = true) => {
   const raw = expectedRaw!;
   const generation = storageGeneration;
-  queueNativeSave(raw, immediate, () => generation === storageGeneration && window.localStorage.getItem(storageKey) === raw);
+  queueNativeSave(raw, immediate, () => generation === storageGeneration && getSaveStorage().getItem(storageKey) === raw);
 };
 
 export const savePet = (pet: PetState, immediateNative = true) => {
@@ -306,13 +306,13 @@ export const savePet = (pet: PetState, immediateNative = true) => {
 };
 
 const restoreStorageValue = (key: string, value: string | null) => {
-  if (value === null) window.localStorage.removeItem(key);
-  else window.localStorage.setItem(key, value);
+  if (value === null) getSaveStorage().removeItem(key);
+  else getSaveStorage().setItem(key, value);
 };
 
 export const savePetForMod = (pet: PetState, identity: PocPetSaveModSummary) => {
   assertStorageUnchanged();
-  const previousIdentity = window.localStorage.getItem(identityStorageKey);
+  const previousIdentity = getSaveStorage().getItem(identityStorageKey);
   return commitActivePetMod(identity.id, () => {
     try {
       setStoredSaveIdentity(identity);
@@ -326,15 +326,15 @@ export const savePetForMod = (pet: PetState, identity: PocPetSaveModSummary) => 
 
 export const replacePetFromImport = (pet: PetState, importBackupText: string, identity?: PocPetSaveModSummary | null, sourceText?: string, now = Date.now()) => {
   const previousPrimary = assertStorageUnchanged();
-  const previousBackup = window.localStorage.getItem(backupStorageKey);
-  const previousBackupIdentity = window.localStorage.getItem(`${backupStorageKey}.identity`);
-  const previousImportBackup = window.localStorage.getItem(importBackupStorageKey);
-  const previousIdentity = window.localStorage.getItem(identityStorageKey);
+  const previousBackup = getSaveStorage().getItem(backupStorageKey);
+  const previousBackupIdentity = getSaveStorage().getItem(`${backupStorageKey}.identity`);
+  const previousImportBackup = getSaveStorage().getItem(importBackupStorageKey);
+  const previousIdentity = getSaveStorage().getItem(identityStorageKey);
   const previousMod = expectedRaw === undefined ? getStoredSaveIdentity() : persistedIdentity;
   if (sourceText) decodeSaveSnapshot(sourceText);
 
   try {
-    window.localStorage.setItem(importBackupStorageKey, importBackupText);
+    getSaveStorage().setItem(importBackupStorageKey, importBackupText);
     if (previousPrimary !== null && isValidStoredPetRaw(previousPrimary)) {
       writeRecoveryCopy(backupStorageKey, previousPrimary, previousMod);
     }
@@ -360,28 +360,28 @@ export const replacePetFromImport = (pet: PetState, importBackupText: string, id
 
 export const restorePetBackup = (now = Date.now(), eventContext?: NeighborEventContext): PetState | null => {
   assertStorageUnchanged();
-  const backupRaw = window.localStorage.getItem(backupStorageKey);
+  const backupRaw = getSaveStorage().getItem(backupStorageKey);
   const identity = backupRaw ? readRecoveryIdentity(backupStorageKey, backupRaw) : undefined;
   const result = loadStoredPetJson(backupRaw, now, eventContext, identity?.defaultPetName);
   if (result.status !== 'ok' || backupRaw === null) return null;
 
-  const primaryRaw = window.localStorage.getItem(storageKey);
+  const primaryRaw = getSaveStorage().getItem(storageKey);
   if (primaryRaw !== null && !isValidStoredPetRaw(primaryRaw)) preserveCorruptRaw(primaryRaw);
   return replacePetFromImport(result.pet, primaryRaw ?? '', identity ?? null, backupRaw, now);
 };
 
-export const getPreservedCorruptPetRaw = () => window.localStorage.getItem(corruptStorageKey);
+export const getPreservedCorruptPetRaw = () => getSaveStorage().getItem(corruptStorageKey);
 
 export const clearPet = () => {
   assertStorageUnchanged();
-  window.localStorage.removeItem(storageKey);
+  getSaveStorage().removeItem(storageKey);
   cancelPendingNativeSave();
   storageGeneration++;
   expectedRaw = null;
   knownPrimary = false;
   persistedIdentity = undefined;
-  window.localStorage.removeItem(backupStorageKey);
-  window.localStorage.removeItem(`${backupStorageKey}.identity`);
-  window.localStorage.removeItem(importBackupStorageKey);
-  window.localStorage.removeItem(identityStorageKey);
+  getSaveStorage().removeItem(backupStorageKey);
+  getSaveStorage().removeItem(`${backupStorageKey}.identity`);
+  getSaveStorage().removeItem(importBackupStorageKey);
+  getSaveStorage().removeItem(identityStorageKey);
 };

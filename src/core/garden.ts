@@ -11,8 +11,10 @@ import { getPartnerScheduleCrossSystemEffects } from './partnerScheduleEffects';
 import { grantPracticeSkillXp } from './partnerSchedule';
 import { clampCoins, clampCount } from './petStats';
 import { getSeasonForDate, type Season } from './season';
+import { getWeatherForDate } from './weather';
 import type { BoostCardState, BuiltinItemId, GardenCareActionId, GardenCarePreview, GardenDrop, GardenFertilizerId, GardenSlot, GardenSlotState, GardenState, GardenToolId, GardenTools, GardenTreeId, ItemId, PetState, WeatherType } from './petTypes';
 import { hashString, isNumber } from './utils';
+import { inventoryItemLimit } from './saveMetadata';
 
 export const gardenSchemaVersion = 6;
 export const gardenSlotCount = 5;
@@ -234,6 +236,9 @@ const weatherGardenEffects: Record<WeatherType, Omit<GardenEnvironmentEffects, '
   cloudy: { growTimeMultiplier: 1, waterReductionBonusPercent: 0, extraDropChancePercent: 5, maxHarvestBonus: 0 },
   rainy: { growTimeMultiplier: 1, waterReductionBonusPercent: 5, extraDropChancePercent: 0, maxHarvestBonus: 0 },
   breezy: { growTimeMultiplier: 0.97, waterReductionBonusPercent: 0, extraDropChancePercent: 0, maxHarvestBonus: 0 },
+  foggy: { growTimeMultiplier: 1, waterReductionBonusPercent: 3, extraDropChancePercent: 0, maxHarvestBonus: 0 },
+  rainbow: { growTimeMultiplier: 1, waterReductionBonusPercent: 0, extraDropChancePercent: 25, maxHarvestBonus: 0 },
+  meteor: { growTimeMultiplier: 1, waterReductionBonusPercent: 0, extraDropChancePercent: 15, maxHarvestBonus: 0 },
 };
 
 const seasonGardenEffects: Record<Season, Omit<GardenEnvironmentEffects, 'weather' | 'season'>> = {
@@ -351,7 +356,8 @@ const pickMoneyTreeCoins = (seed: string) => {
   return pickInRange(seed + ':money-jackpot', 4000, 6000);
 };
 const resolveExtraDrops = (pet: PetState, slot: GardenSlot, seed: string, now: number) => {
-  const environmentChance = getGardenEnvironmentEffects(pet, now).extraDropChancePercent;
+  // Offline fruit uses the sky at maturity. Daily counters still belong to the current day.
+  const environmentChance = getGardenEnvironmentEffects({ ...pet, weather: getWeatherForDate(slot.nextReadyAt) }, slot.nextReadyAt).extraDropChancePercent;
   const achievementChance = getAchievementEffects(pet).gardenExtraDropChancePercent;
   const trophyChance = getClassicTrophyEffects(pet).gardenExtraDropChancePercent;
   const totalChance = Math.max(0, getExtraDropChance(slot, pet.garden) + environmentChance + achievementChance + trophyChance);
@@ -377,7 +383,12 @@ export const advanceGarden = (pet: PetState, now = Date.now()): PetState => {
   const effectiveDateKey = getEffectiveDailyDateKey(pet, now);
   let boostCards = normalizeBoostCardState(pet.boostCards, now, effectiveDateKey);
   const garden = normalizeGardenState(pet.garden, now, effectiveDateKey);
-  const slots = garden.slots.map((slot) => { if (slot.state !== 'growing' || !slot.treeId || slot.nextReadyAt > now) return slot; const generated = generateGardenDrops({ ...pet, garden, boostCards }, slot, now); boostCards = generated.boostCards; return { ...slot, state: 'ready' as const, pendingDrops: generated.drops }; });
+  const slots = garden.slots.map((slot) => {
+    if (slot.state !== 'growing' || !slot.treeId || slot.nextReadyAt > now) return slot;
+    const generated = generateGardenDrops({ ...pet, garden, boostCards }, slot, now);
+    boostCards = generated.boostCards;
+    return { ...slot, state: 'ready' as const, pendingDrops: generated.drops };
+  });
   return { ...pet, boostCards, garden: { ...garden, slots } };
 };
 const updateGardenSlot = (garden: GardenState, slotIndex: number, updater: (slot: GardenSlot) => GardenSlot): GardenState => ({ ...garden, slots: garden.slots.map((slot) => slot.slotIndex === slotIndex ? updater(slot) : slot) });
@@ -485,6 +496,14 @@ export const harvestTree = (pet: PetState, slotIndex: number, now = Date.now(), 
   const slot = current.garden.slots[slotIndex];
   const dateKey = getEffectiveDailyDateKey(current, now);
   if (!slot || slot.state !== 'ready' || !slot.treeId || slot.pendingDrops.length === 0) return failGardenAction(current, 'pet.garden.cannotHarvest');
+  if (slot.pendingDrops.some(drop => drop.itemId && getInventoryCount(current.inventory, drop.itemId) + drop.amount > inventoryItemLimit)) {
+    return { ...current, recentEvent: '仓库放不下这次收获，果实会留在树上等你。' };
+  }
+  const coinAmount = getDropCoinAmount(slot.pendingDrops);
+  const hearts = getProductionHeartReward(gardenTreeDefinitions[slot.treeId].harvestCooldownMs / hourMs);
+  if (coinAmount > Number.MAX_SAFE_INTEGER - current.coins || hearts > Number.MAX_SAFE_INTEGER - current.hearts) {
+    return { ...current, recentEvent: '金币或小心心已达上限，本轮收获会留在树上。' };
+  }
   const harvestsUsed = slot.harvestsUsed + 1;
   const isWithered = harvestsUsed >= slot.maxHarvests;
   const nextRoundDurationMs = isWithered ? 0 : getHarvestCooldown(current, slot.treeId, now);
@@ -493,9 +512,7 @@ export const harvestTree = (pet: PetState, slotIndex: number, now = Date.now(), 
     ? { ...resetRoundBoosts(slot), naturalReadyAt: 0, nextReadyAt: 0, harvestsUsed, pendingDrops: [], state: 'withered', dailyHarvestDateKey: dateKey, dailyHarvestCount: slot.dailyHarvestCount + 1 }
     : { ...resetRoundBoosts(slot), plantedAt: now, naturalReadyAt: nextNaturalReadyAt, careReductionMs: 0, nextReadyAt: nextNaturalReadyAt, harvestsUsed, pendingDrops: [], state: 'growing', dailyHarvestDateKey: dateKey, dailyHarvestCount: slot.dailyHarvestCount + 1 };
   const itemCount = getDropItemCount(slot.pendingDrops);
-  const coinAmount = getDropCoinAmount(slot.pendingDrops);
   const eventKey = getHarvestEventKey(itemCount, coinAmount, isWithered);
-  const hearts = getProductionHeartReward(gardenTreeDefinitions[slot.treeId].harvestCooldownMs / hourMs);
   const nextPet = incrementAchievementGardenHarvest({
     ...current,
     coins: clampCoins(current.coins + coinAmount),

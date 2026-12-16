@@ -18,6 +18,7 @@ import { quoteFishingRations } from './fishingRations';
 import type { RationSelection } from './explorationRations';
 import { advancePet } from './petLifecycle';
 import { recordMuseumEvent } from './museumEvents';
+import { getWeatherForDate } from './weather';
 
 type Bait = 'fishing_bait' | 'river_bait';
 interface ManualFishingGear { float?: boolean; net?: boolean; inviteCompanion?: boolean }
@@ -63,7 +64,8 @@ export const startCommunityFishing = (pet: PetState, water: WaterId, bait: Bait,
   const equipment: DurableToolId[] = [strongRod ? 'reinforced_rod' : 'fishing_rod', ...(gear.float ? ['fishing_float' as const] : []), ...(gear.net ? ['landing_net' as const] : [])];
   for (const id of equipment) pet = spendToolUse(pet, id)!.pet;
   const cost = getManualFishingCost(gear.inviteCompanion);
-  const catches = Array.from({ length: cost.count }, (_, index) => sampleFishingCatch(pet.createdAt, pet.community.fishing.casts + index + 1, water, bait));
+  const weather = getWeatherForDate(now);
+  const catches = Array.from({ length: cost.count }, (_, index) => sampleFishingCatch(pet.createdAt, pet.community.fishing.casts + index + 1, water, bait, weather));
   const cast = pet.community.fishing.casts + cost.count, caught = catches[0], waitMs = getFishingWaitMs(pet, gear.float);
   const candidates = company?.neighbors.filter(neighbor => neighbor.modId !== company.actorId) ?? [];
   const reference = selectNeighborReference(`${pet.createdAt}:fishing:${cast}`, candidates);
@@ -149,7 +151,7 @@ export const advanceCommunityFishing = (pet: PetState, now: number): PetState =>
     if (!tool) return finishIdleFishing(pet, 'supplies', session.startedAt + (session.settledCasts + 1) * fishingIntervalMs);
     pet = tool.pet;
     const at = session.startedAt + (session.settledCasts + 1) * fishingIntervalMs, cast = pet.community.fishing.casts + 1;
-    const result = recordFishingCatch(pet, sampleFishingCatch(pet.createdAt, cast, session.water, session.bait), at);
+    const result = recordFishingCatch(pet, sampleFishingCatch(pet.createdAt, cast, session.water, session.bait, getWeatherForDate(at)), at);
     session = { ...session, settledCasts: session.settledCasts + 1, reservedBait: session.reservedBait - 1, revision: session.revision + 1, catches: [...session.catches, result.caught] };
     pet = withFishing(result.pet, { casts: cast, active: session });
   }

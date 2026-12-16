@@ -3,6 +3,7 @@ import type { PetState } from '../core/pet';
 import { assertStorageUnchanged, getStorageGeneration } from '../core/storage';
 import { localDateKey } from '../core/editionNotice';
 import { features, isNativeApp, isBilibiliAppWebView } from './edition';
+import { getSaveStorage, localTestSaves } from './saveStorage';
 
 export const automaticBackupFileName = 'pocpet-auto-backup.pocpet';
 const preferencesKey = 'pocpet.automatic-backup.v1';
@@ -27,12 +28,12 @@ type PickerWindow = Window & { showSaveFilePicker?: (options: unknown) => Promis
 
 export const readBackupPreferences = (): BackupPreferences => {
   try {
-    const raw = JSON.parse(localStorage.getItem(preferencesKey) || 'null');
+    const raw = JSON.parse(getSaveStorage().getItem(preferencesKey) || 'null');
     return { enabled: raw?.enabled !== false, intervalDays: Number.isInteger(raw?.intervalDays) ? Math.max(1, Math.min(30, raw.intervalDays)) : 1 };
   } catch { return { enabled: true, intervalDays: 1 }; }
 };
 export const writeBackupPreferences = (preferences: BackupPreferences) => {
-  localStorage.setItem(preferencesKey, JSON.stringify(preferences));
+  getSaveStorage().setItem(preferencesKey, JSON.stringify(preferences));
 };
 export const isBackupDue = (latest: BackupSnapshot | undefined, preferences: BackupPreferences, now = Date.now()) => {
   if (!preferences.enabled) return false;
@@ -43,7 +44,7 @@ export const isBackupDue = (latest: BackupSnapshot | undefined, preferences: Bac
 export const trimBackupSnapshots = (snapshots: BackupSnapshot[]) =>
   [...new Map(snapshots.map((snapshot) => [snapshot.dateKey, snapshot])).values()]
     .sort((a, b) => b.savedAt - a.savedAt).slice(0, 7);
-export const canChooseBackupFile = () => features.saveFileDownload && !isNativeApp()
+export const canChooseBackupFile = () => !localTestSaves && features.saveFileDownload && !isNativeApp()
   && !isBilibiliAppWebView() && typeof (window as PickerWindow).showSaveFilePicker === 'function';
 
 const openDatabase = () => new Promise<IDBDatabase>((resolve, reject) => {
@@ -85,6 +86,7 @@ const validateSnapshot = (value: unknown): value is BackupSnapshot => {
   catch (error) { if (error instanceof UnsupportedSaveVersionError) throw error; return false; }
 };
 export const readBackupSnapshots = async (): Promise<{ snapshots: BackupSnapshot[]; warnings: string[] }> => {
+  if (localTestSaves) return { snapshots: [...localTestSaves.snapshots], warnings: [] };
   if (isNativeApp()) {
     const { invoke } = await import('@tauri-apps/api/core');
     const { files, warnings } = await invoke<{ files: string[]; warnings: string[] }>('read_backup_files');
@@ -112,6 +114,12 @@ export const listBackupSnapshots = async (): Promise<BackupSnapshot[]> => (await
 const writeSnapshot = async (snapshot: BackupSnapshot, force: boolean, preferences: BackupPreferences, isPaused = () => false) => {
   if (isPaused()) return;
   assertStorageUnchanged();
+  if (localTestSaves) {
+    if (!localTestSaves.stopped && (force || isBackupDue(localTestSaves.snapshots[0], preferences, snapshot.savedAt))) {
+      localTestSaves.snapshots = trimBackupSnapshots([...localTestSaves.snapshots, snapshot]);
+    }
+    return;
+  }
   if (isNativeApp()) {
     const { invoke } = await import('@tauri-apps/api/core');
     if (isPaused()) return;
@@ -145,6 +153,7 @@ const writeSnapshot = async (snapshot: BackupSnapshot, force: boolean, preferenc
 };
 export const readBackupState = async (): Promise<BackupState> => {
   const { snapshots, warnings } = await readBackupSnapshots();
+  if (localTestSaves) return { snapshots, warnings, fileStatus: 'unsupported' };
   if (isNativeApp()) {
     const { invoke } = await import('@tauri-apps/api/core');
     try {

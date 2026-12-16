@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Check, ClipboardList, Gift, Heart, Ticket, Users } from 'lucide-react';
 import { resolvePetStatusImages } from '../assets';
 import { seasonalGatheringArtwork, springReunionArtwork } from '../communityProjectAssets';
+import '../styles/exploration-campaign.css';
 import { claimCampaignTask, getCampaignClaimReason, getCampaignStartReason, startExplorationCampaign } from '../core/explorationCampaign';
 import { campaignChapterIds, getCampaignChapters, getCampaignTasks, getCampaignVisit, getCampaignVisitIds, getTaskVisitId, getCampaignReward, type CampaignKind, type CampaignVisitId } from '../core/explorationCampaignData';
 import { campaignChapterReady, campaignText, campaignVisitComplete, campaignVisitStep, getCampaignVisitReason, getCampaignState, getReunionWorkers, type CampaignContact, type CampaignRun } from '../core/explorationCampaignState';
